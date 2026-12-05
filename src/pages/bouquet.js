@@ -16,9 +16,29 @@ let currentMode = 'color';
 let arrangementSeed = generateNewSeed();
 let greeneryIndex = 0;
 let bouquetMessage = '';
+let bouquetTo = '';
+let bouquetFrom = '';
+let cardStyle = 'classic'; // 'classic' | 'rose' | 'gold' | 'sage'
 let wrappingPaperClass = 'wrap-classic';
 let currentPositions = null;
+let hasCustomDragPositions = false;
 let isBuilderActiveOnRoute = false;
+
+const CARD_STYLES = [
+  { id: 'classic', label: 'Classic Cream' },
+  { id: 'rose', label: 'Romantic Rose' },
+  { id: 'gold', label: 'Gold Luxury' },
+  { id: 'sage', label: 'Botanical Sage' },
+];
+
+const INSPIRE_NOTES = [
+  'Picked these blooms just for you—may they brighten your day long after they arrive.',
+  'Here is a little bouquet that will never wilt, just like my appreciation for you.',
+  'Sending you a bundle of sunshine, soft petals, and warm wishes today.',
+  'Every bloom in this bouquet carries a wish for your happiness and peace.',
+  'No occasion needed—you simply deserve something beautiful today.',
+  'Thinking of you and sending a garden of good vibes your way.',
+];
 
 // Drag state
 let dragTarget = null;
@@ -116,6 +136,21 @@ export function buildViewUrl(bouquet) {
   }
   if (bouquet.message) {
     params.set('msg', bouquet.message);
+  }
+  if (bouquet.to) {
+    params.set('to', bouquet.to);
+  }
+  if (bouquet.from) {
+    params.set('from', bouquet.from);
+  }
+  if (bouquet.cardStyle && bouquet.cardStyle !== 'classic') {
+    params.set('cs', bouquet.cardStyle);
+  }
+  if (Array.isArray(bouquet.customPositions) && bouquet.customPositions.length > 0) {
+    params.set(
+      'pos',
+      bouquet.customPositions.map((p) => `${Math.round(p.x)}.${Math.round(p.y)}`).join(',')
+    );
   }
   return `/view?${params.toString()}`;
 }
@@ -270,6 +305,10 @@ function saveBouquetToGarden() {
     wrap: wrappingPaperClass,
     mode: currentMode,
     message: bouquetMessage,
+    to: bouquetTo,
+    from: bouquetFrom,
+    cardStyle,
+    customPositions: hasCustomDragPositions ? currentPositions : null,
     date: new Date().toISOString(),
     creatorUid: profile?.uid || '',
     creatorName: profile ? profile.name : 'Anonymous',
@@ -364,8 +403,11 @@ function setupDragAndDrop() {
       if (idxStr !== null && currentPositions) {
         const idx = parseInt(idxStr, 10);
         if (currentPositions[idx]) {
-          currentPositions[idx].x = parseFloat(dragTarget.style.left) || currentPositions[idx].x;
-          currentPositions[idx].y = parseFloat(dragTarget.style.top) || currentPositions[idx].y;
+          const scaleX = 520 / (canvas.offsetWidth || 520);
+          const scaleY = 580 / (canvas.offsetHeight || 580);
+          currentPositions[idx].x = Math.round((parseFloat(dragTarget.style.left) || 0) * scaleX);
+          currentPositions[idx].y = Math.round((parseFloat(dragTarget.style.top) || 0) * scaleY);
+          hasCustomDragPositions = true;
         }
       }
       dragTarget.style.cursor = 'grab';
@@ -760,6 +802,7 @@ function renderArrangement(app) {
   document.getElementById('btn-rearrange').addEventListener('click', () => {
     arrangementSeed = generateNewSeed();
     currentPositions = null;
+    hasCustomDragPositions = false;
     renderArrangement(app);
   });
 
@@ -798,6 +841,23 @@ function renderFinish(app) {
   }
   const positions = currentPositions;
   const monoClass = currentMode === 'mono' ? 'mono-mode' : '';
+  const profile = getProfile();
+  if (!bouquetFrom && profile?.name) {
+    bouquetFrom = profile.name;
+  }
+  const initialShareUrl = generateShareUrl();
+  const initialPreviewPath = buildViewUrl({
+    mode: currentMode,
+    flowers: flowerList,
+    seed: arrangementSeed,
+    greeneryIndex,
+    wrap: wrappingPaperClass,
+    message: bouquetMessage,
+    to: bouquetTo,
+    from: bouquetFrom,
+    cardStyle,
+    customPositions: hasCustomDragPositions ? positions : null,
+  });
 
   app.innerHTML = `
     <div class="page-frame ${monoClass}">
@@ -847,23 +907,114 @@ function renderFinish(app) {
           </div>
         </div>
 
-        <div class="occasion-tags">
-          <button class="occasion-tag" data-msg="Happy Birthday! 🎂 Wishing you a wonderful day filled with joy!">🎂 Birthday</button>
-          <button class="occasion-tag" data-msg="You are so loved 💕 Sending all my love your way.">💕 Valentine's</button>
-          <button class="occasion-tag" data-msg="Thank you so much 🙏 Your kindness means the world.">🙏 Thank You</button>
-          <button class="occasion-tag" data-msg="Get well soon! 💛 Sending warm thoughts your way.">🤒 Get Well</button>
-          <button class="occasion-tag" data-msg="Congratulations! 🎓 So proud of everything you've achieved.">🎓 Graduation</button>
-          <button class="occasion-tag" data-msg="Just because ✨ You deserve something beautiful today.">✨ Just Because</button>
+        <!-- Note & Greeting Card Builder -->
+        <div class="note-builder-card">
+          <div class="note-builder-header">
+            <h2 class="note-builder-title">Personalize Your Gift Note</h2>
+            <button type="button" class="btn-link note-inspire-btn" id="btn-inspire-note">✨ Inspire Me</button>
+          </div>
+
+          <div class="occasion-tags">
+            <button type="button" class="occasion-tag" data-msg="Happy Birthday! 🎂 Wishing you a wonderful day filled with joy!">🎂 Birthday</button>
+            <button type="button" class="occasion-tag" data-msg="You are so loved 💕 Sending all my love your way.">💕 Love</button>
+            <button type="button" class="occasion-tag" data-msg="Happy Anniversary! 💍 Here's to many more memories together.">💍 Anniversary</button>
+            <button type="button" class="occasion-tag" data-msg="Thank you so much 🙏 Your kindness means the world.">🙏 Thank You</button>
+            <button type="button" class="occasion-tag" data-msg="Get well soon! 💛 Sending warm thoughts your way.">🤒 Get Well</button>
+            <button type="button" class="occasion-tag" data-msg="Congratulations! 🎓 So proud of everything you've achieved.">🎓 Congrats</button>
+            <button type="button" class="occasion-tag" data-msg="Just because ✨ You deserve something beautiful today.">✨ Just Because</button>
+          </div>
+
+          <div class="note-meta-row">
+            <div class="note-field">
+              <label for="bouquet-to">To (optional)</label>
+              <input
+                id="bouquet-to"
+                class="signin-input"
+                type="text"
+                maxlength="40"
+                placeholder="Recipient's name"
+                value="${escapeHtml(bouquetTo)}"
+              />
+            </div>
+            <div class="note-field">
+              <label for="bouquet-from">From (optional)</label>
+              <input
+                id="bouquet-from"
+                class="signin-input"
+                type="text"
+                maxlength="40"
+                placeholder="Your name"
+                value="${escapeHtml(bouquetFrom)}"
+              />
+            </div>
+          </div>
+
+          <div class="message-input-wrap" style="margin-top: 0.75rem;">
+            <div class="note-label-row">
+              <label for="bouquet-message">Your Message</label>
+              <span class="note-char-count" id="note-char-count">${bouquetMessage.length}/300</span>
+            </div>
+            <textarea
+              class="message-input"
+              id="bouquet-message"
+              placeholder="Write something heartfelt to accompany your flowers..."
+              maxlength="300"
+            >${escapeHtml(bouquetMessage)}</textarea>
+          </div>
+
+          <div class="note-card-style-row">
+            <span class="note-style-label">Card Style</span>
+            <div class="note-style-pills">
+              ${CARD_STYLES.map((s) => `
+                <button
+                  type="button"
+                  class="note-style-pill ${cardStyle === s.id ? 'active' : ''}"
+                  data-card-style="${s.id}"
+                >${s.label}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Live Greeting Card Preview -->
+          <div class="greeting-card greeting-card-preview card-style-${cardStyle}" id="live-card-preview">
+            <p class="greeting-card-to" id="preview-to" ${bouquetTo ? '' : 'hidden'}>To ${escapeHtml(bouquetTo)},</p>
+            <div class="greeting-card-inner">
+              <span class="greeting-card-quote">"</span>
+              <p class="greeting-card-text" id="preview-msg">${escapeHtml(bouquetMessage || 'Your personal note will appear here...')}</p>
+              <span class="greeting-card-quote greeting-card-quote-end">"</span>
+            </div>
+            <p class="greeting-card-from" id="preview-from" ${bouquetFrom ? '' : 'hidden'}>— ${escapeHtml(bouquetFrom)}</p>
+          </div>
         </div>
 
-        <div class="message-input-wrap">
-          <label for="bouquet-message">Add a message (optional)</label>
-          <textarea
-            class="message-input"
-            id="bouquet-message"
-            placeholder="To someone special..."
-            maxlength="200"
-          >${escapeHtml(bouquetMessage)}</textarea>
+        <!-- Visible Shareable Link Panel -->
+        <div class="share-link-panel" id="share-link-panel">
+          <div class="share-link-header">
+            <span class="share-link-title">🔗 Shareable Bouquet Link</span>
+            <a href="${initialPreviewPath}" target="_blank" rel="noopener noreferrer" class="btn-link share-preview-link" id="btn-preview-link">
+              Preview Gift ↗
+            </a>
+          </div>
+          <div class="share-link-row">
+            <input
+              id="share-url-input"
+              class="share-url-input"
+              type="text"
+              readonly
+              value="${escapeHtml(initialShareUrl)}"
+              aria-label="Shareable bouquet link"
+            />
+            <button type="button" class="btn btn-primary btn-small" id="btn-copy-link">Copy Link</button>
+          </div>
+          <div class="share-channel-row">
+            <a id="btn-share-whatsapp" href="#" target="_blank" rel="noopener noreferrer" class="share-channel-btn">WhatsApp</a>
+            <a id="btn-share-email" href="#" class="share-channel-btn">Email</a>
+            <button type="button" id="btn-toggle-qr" class="share-channel-btn">QR Code</button>
+          </div>
+          <div id="share-qr-box" class="share-qr-box" hidden>
+            <img id="share-qr-img" src="" alt="QR code for bouquet link" class="share-qr-img" />
+            <p class="share-qr-caption">Scan to unwrap this bouquet on another device</p>
+          </div>
         </div>
 
         <div class="finish-actions">
@@ -873,7 +1024,7 @@ function renderFinish(app) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 6px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share
           </button>
           <button class="btn btn-secondary btn-small btn-copy-img" id="btn-copy-img">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy Image
           </button>
           <button class="btn btn-secondary btn-small btn-save-garden" id="btn-save-garden">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Save
@@ -910,6 +1061,83 @@ function renderFinish(app) {
     }, 200 + i * 120);
   });
 
+  const shareInput = document.getElementById('share-url-input');
+  const previewLink = document.getElementById('btn-preview-link');
+  const whatsappLink = document.getElementById('btn-share-whatsapp');
+  const emailLink = document.getElementById('btn-share-email');
+  const qrBox = document.getElementById('share-qr-box');
+  const qrImg = document.getElementById('share-qr-img');
+  const liveCard = document.getElementById('live-card-preview');
+  const previewTo = document.getElementById('preview-to');
+  const previewMsg = document.getElementById('preview-msg');
+  const previewFrom = document.getElementById('preview-from');
+  const charCountEl = document.getElementById('note-char-count');
+
+  function syncShareAndCardPreview() {
+    const url = generateShareUrl();
+    const path = buildViewUrl({
+      mode: currentMode,
+      flowers: flowerList,
+      seed: arrangementSeed,
+      greeneryIndex,
+      wrap: wrappingPaperClass,
+      message: bouquetMessage,
+      to: bouquetTo,
+      from: bouquetFrom,
+      cardStyle,
+      customPositions: hasCustomDragPositions ? positions : null,
+    });
+
+    if (shareInput) shareInput.value = url;
+    if (previewLink) previewLink.setAttribute('href', path);
+
+    const shareText = bouquetTo
+      ? `I made a digital flower bouquet for ${bouquetTo}! Open your gift:`
+      : 'I made a digital flower bouquet for you! Open your gift:';
+    if (whatsappLink) {
+      whatsappLink.href = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${url}`)}`;
+    }
+    if (emailLink) {
+      const subject = bouquetTo ? `A Digital Bouquet for ${bouquetTo} 💐` : 'A Digital Bouquet For You 💐';
+      const body = `${shareText}\n${url}${bouquetMessage ? `\n\n"${bouquetMessage}"` : ''}`;
+      emailLink.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    }
+    if (qrBox && !qrBox.hidden && qrImg) {
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(url)}`;
+    }
+
+    if (previewTo) {
+      previewTo.hidden = !bouquetTo.trim();
+      previewTo.textContent = bouquetTo.trim() ? `To ${bouquetTo.trim()},` : '';
+    }
+    if (previewMsg) {
+      previewMsg.textContent = bouquetMessage || 'Your personal note will appear here...';
+    }
+    if (previewFrom) {
+      previewFrom.hidden = !bouquetFrom.trim();
+      previewFrom.textContent = bouquetFrom.trim() ? `— ${bouquetFrom.trim()}` : '';
+    }
+    if (charCountEl) {
+      charCountEl.textContent = `${bouquetMessage.length}/300`;
+    }
+    if (liveCard) {
+      liveCard.className = `greeting-card greeting-card-preview card-style-${cardStyle}`;
+    }
+  }
+
+  syncShareAndCardPreview();
+
+  let inspireIndex = 0;
+  document.getElementById('btn-inspire-note').addEventListener('click', () => {
+    const note = INSPIRE_NOTES[inspireIndex % INSPIRE_NOTES.length];
+    inspireIndex += 1;
+    bouquetMessage = note;
+    const msgEl = document.getElementById('bouquet-message');
+    if (msgEl) msgEl.value = note;
+    document.querySelectorAll('.occasion-tag').forEach((b) => b.classList.remove('active'));
+    syncShareAndCardPreview();
+  });
+
   document.querySelectorAll('.occasion-tag').forEach((btn) => {
     btn.addEventListener('click', () => {
       const msgInput = document.getElementById('bouquet-message');
@@ -919,7 +1147,27 @@ function renderFinish(app) {
       }
       document.querySelectorAll('.occasion-tag').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      syncShareAndCardPreview();
     });
+  });
+
+  document.querySelectorAll('.note-style-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      cardStyle = btn.dataset.cardStyle;
+      document.querySelectorAll('.note-style-pill').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      syncShareAndCardPreview();
+    });
+  });
+
+  document.getElementById('bouquet-to').addEventListener('input', (e) => {
+    bouquetTo = e.target.value;
+    syncShareAndCardPreview();
+  });
+
+  document.getElementById('bouquet-from').addEventListener('input', (e) => {
+    bouquetFrom = e.target.value;
+    syncShareAndCardPreview();
   });
 
   document.getElementById('logo-home').addEventListener('click', (e) => {
@@ -930,6 +1178,57 @@ function renderFinish(app) {
 
   document.getElementById('bouquet-message').addEventListener('input', (e) => {
     bouquetMessage = e.target.value;
+    syncShareAndCardPreview();
+  });
+
+  if (shareInput) {
+    shareInput.addEventListener('click', () => {
+      shareInput.select();
+    });
+  }
+
+  async function copyShareLink(triggerBtn) {
+    const url = generateShareUrl();
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied && shareInput) {
+      shareInput.focus();
+      shareInput.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (triggerBtn) {
+      const orig = triggerBtn.textContent;
+      triggerBtn.textContent = copied ? 'Copied!' : 'Select & Copy';
+      setTimeout(() => {
+        triggerBtn.textContent = orig;
+      }, 1600);
+    }
+    showShareToast();
+  }
+
+  document.getElementById('btn-copy-link').addEventListener('click', (e) => {
+    incrementBouquetCounter();
+    copyShareLink(e.currentTarget);
+  });
+
+  document.getElementById('btn-toggle-qr').addEventListener('click', () => {
+    qrBox.hidden = !qrBox.hidden;
+    if (!qrBox.hidden) {
+      syncShareAndCardPreview();
+    }
   });
 
   document.getElementById('btn-back-arrange').addEventListener('click', () => {
@@ -945,6 +1244,12 @@ function renderFinish(app) {
   document.getElementById('btn-share').addEventListener('click', () => {
     incrementBouquetCounter();
     shareBouquet();
+    const panel = document.getElementById('share-link-panel');
+    if (panel) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      panel.classList.add('highlight');
+      setTimeout(() => panel.classList.remove('highlight'), 1400);
+    }
   });
 
   const completeSave = () => {
@@ -1085,8 +1390,12 @@ function resetBuilder() {
   arrangementSeed = generateNewSeed();
   greeneryIndex = 0;
   bouquetMessage = '';
+  bouquetTo = '';
+  bouquetFrom = '';
+  cardStyle = 'classic';
   wrappingPaperClass = 'wrap-classic';
   currentPositions = null;
+  hasCustomDragPositions = false;
 }
 
 function generateShareUrl() {
@@ -1097,36 +1406,50 @@ function generateShareUrl() {
     greeneryIndex,
     wrap: wrappingPaperClass,
     message: bouquetMessage,
+    to: bouquetTo,
+    from: bouquetFrom,
+    cardStyle,
+    customPositions: hasCustomDragPositions ? currentPositions : null,
   });
   return `${window.location.origin}${path}`;
 }
 
 async function shareBouquet() {
   const shareUrl = generateShareUrl();
+  const shareText = bouquetTo
+    ? `I made a digital bouquet for ${bouquetTo}!`
+    : (bouquetMessage || 'Someone made you a beautiful digital bouquet!');
   const shareData = {
     title: 'Digibouquet — A Bouquet For You',
-    text: bouquetMessage || 'Someone made you a beautiful digital bouquet!',
+    text: shareText,
     url: shareUrl,
   };
 
-  try {
-    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+  let shared = false;
+  if (navigator.share) {
+    try {
       await navigator.share(shareData);
-    } else {
-      await navigator.clipboard.writeText(shareUrl);
-      showShareToast();
+      shared = true;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
     }
-  } catch {
+  }
+
+  if (!shared) {
     try {
       await navigator.clipboard.writeText(shareUrl);
       showShareToast();
     } catch {
-      const input = document.createElement('input');
-      input.value = shareUrl;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand('copy');
-      document.body.removeChild(input);
+      const shareInput = document.getElementById('share-url-input');
+      if (shareInput) {
+        shareInput.focus();
+        shareInput.select();
+        try {
+          document.execCommand('copy');
+        } catch {
+          // ignore
+        }
+      }
       showShareToast();
     }
   }
@@ -1150,8 +1473,13 @@ export function renderSharedView(app, params = new URLSearchParams()) {
   const wIndex = Math.max(0, parseInt(params.get('w') || '0', 10) || 0);
   const mode = params.get('mode') === 'mono' ? 'mono' : 'color';
   const msg = params.get('msg') || '';
+  const to = params.get('to') || '';
+  const from = params.get('from') || '';
+  const cs = params.get('cs') || 'classic';
+  const posParam = params.get('pos') || '';
   const monoClass = mode === 'mono' ? 'mono-mode' : '';
   const wrapClass = WRAPPING_OPTIONS[wIndex] ? WRAPPING_OPTIONS[wIndex].class : 'wrap-classic';
+  const validCardStyle = CARD_STYLES.some((s) => s.id === cs) ? cs : 'classic';
 
   if (flowerIds.length === 0) {
     app.innerHTML = `
@@ -1174,6 +1502,19 @@ export function renderSharedView(app, params = new URLSearchParams()) {
   }
 
   const positions = generateArrangement(flowerIds, seed);
+  if (posParam) {
+    const pairs = posParam.split(',');
+    positions.forEach((p, idx) => {
+      const pair = pairs[idx];
+      if (!pair) return;
+      const [px, py] = pair.split('.').map(Number);
+      if (Number.isFinite(px) && Number.isFinite(py)) {
+        p.x = px;
+        p.y = py;
+      }
+    });
+  }
+  const hasNoteCard = Boolean(msg || to || from);
   const greenSrc = mode === 'mono'
     ? monoGreeneryImages[gIndex % monoGreeneryImages.length]
     : greeneryImages[gIndex % greeneryImages.length];
@@ -1194,7 +1535,10 @@ export function renderSharedView(app, params = new URLSearchParams()) {
         <div class="reveal-wrapper" id="reveal-wrapper">
           <div class="reveal-gift-overlay" id="reveal-overlay">
             <div class="reveal-gift-icon">🎁</div>
-            <p class="reveal-gift-text">You've received a bouquet!</p>
+            <p class="reveal-gift-text">
+              ${to ? `A bouquet for ${escapeHtml(to)}!` : "You've received a bouquet!"}
+            </p>
+            ${from ? `<p class="reveal-gift-from">From ${escapeHtml(from)}</p>` : ''}
             <button class="btn btn-primary" id="btn-reveal" type="button">Open Your Gift</button>
           </div>
 
@@ -1229,13 +1573,17 @@ export function renderSharedView(app, params = new URLSearchParams()) {
           </div>
         </div>
 
-        ${msg ? `
-        <div class="greeting-card reveal-card-hidden" id="greeting-card">
-          <div class="greeting-card-inner">
-            <span class="greeting-card-quote">"</span>
-            <p class="greeting-card-text">${escapeHtml(msg)}</p>
-            <span class="greeting-card-quote greeting-card-quote-end">"</span>
-          </div>
+        ${hasNoteCard ? `
+        <div class="greeting-card card-style-${validCardStyle} reveal-card-hidden" id="greeting-card">
+          ${to ? `<p class="greeting-card-to">To ${escapeHtml(to)},</p>` : ''}
+          ${msg ? `
+            <div class="greeting-card-inner">
+              <span class="greeting-card-quote">"</span>
+              <p class="greeting-card-text">${escapeHtml(msg)}</p>
+              <span class="greeting-card-quote greeting-card-quote-end">"</span>
+            </div>
+          ` : ''}
+          ${from ? `<p class="greeting-card-from">— ${escapeHtml(from)}</p>` : ''}
           <p class="greeting-card-date">${dateStr}</p>
         </div>
         ` : ''}
@@ -1243,6 +1591,7 @@ export function renderSharedView(app, params = new URLSearchParams()) {
         <div class="finish-actions reveal-actions-hidden" id="reveal-actions" style="margin-top: 2rem;">
           <a href="/bouquet?mode=color" class="btn btn-primary">Build Your Own Bouquet</a>
           <a href="/garden" class="btn btn-secondary">Visit Garden</a>
+          <button type="button" class="btn btn-secondary" id="btn-copy-view-link">Copy Link</button>
         </div>
       </div>
     </div>
@@ -1288,4 +1637,19 @@ export function renderSharedView(app, params = new URLSearchParams()) {
       actions.classList.remove('reveal-actions-hidden');
     }, 1000 + positions.length * 100);
   });
+
+  const copyViewBtn = document.getElementById('btn-copy-view-link');
+  if (copyViewBtn) {
+    copyViewBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        copyViewBtn.textContent = 'Copied!';
+        setTimeout(() => {
+          copyViewBtn.textContent = 'Copy Link';
+        }, 1500);
+      } catch {
+        // ignore
+      }
+    });
+  }
 }
