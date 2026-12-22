@@ -1,4 +1,4 @@
-import { navigate } from '../router.js';
+import { navigate, sanitizeInternalPath } from '../router.js';
 import {
   getProfile,
   logout,
@@ -14,7 +14,7 @@ import {
   clearStoredFirebaseConfig,
   getFirebaseConfig,
 } from '../utils/firebase.js';
-import { getSavedBouquets, getBouquetCount, buildViewUrl, buildBuilderUrl } from './bouquet.js';
+import { getSavedBouquets, getBouquetCount, deleteSavedBouquet, buildViewUrl, buildBuilderUrl } from './bouquet.js';
 import { updateNavbarAuth } from '../components/navbar.js';
 
 const GOOGLE_G_SVG = `
@@ -55,12 +55,22 @@ function parseFirebaseSnippet(raw) {
   return Object.keys(result).length > 0 ? result : null;
 }
 
+function getSafePhotoUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export function renderLogin(app, params = new URLSearchParams()) {
   const profile = getProfile();
-  const redirectTarget = params.get('redirect') || '/profile';
+  const redirectTarget = sanitizeInternalPath(params.get('redirect'), '/profile');
   const reason = params.get('reason') || '';
   if (profile) {
-    navigate(redirectTarget.startsWith('/') ? redirectTarget : '/profile', { replace: true });
+    navigate(redirectTarget, { replace: true });
     return;
   }
 
@@ -72,7 +82,7 @@ export function renderProfile(app, params = new URLSearchParams()) {
   if (profile) {
     renderProfileView(app, profile);
   } else {
-    const redirectTarget = params.get('redirect') || '/profile';
+    const redirectTarget = sanitizeInternalPath(params.get('redirect'), '/profile');
     const reason = params.get('reason') || '';
     renderSignIn(app, redirectTarget, reason);
   }
@@ -195,10 +205,8 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
       const profile = await signInWithGoogle();
       if (profile) {
         updateNavbarAuth();
-        const safeTarget = redirectTarget && redirectTarget.startsWith('/') && redirectTarget !== '/login'
-          ? redirectTarget
-          : '/profile';
-        navigate(safeTarget, { replace: true });
+        const safeTarget = sanitizeInternalPath(redirectTarget, '/profile');
+        navigate(safeTarget === '/login' ? '/profile' : safeTarget, { replace: true });
       }
     } catch (err) {
       showError(formatAuthError(err));
@@ -258,8 +266,8 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
 }
 
 function renderProfileView(app, profile) {
-  const bouquetCount = getBouquetCount();
   const savedBouquets = getSavedBouquets();
+  const bouquetCount = Math.max(getBouquetCount(), savedBouquets.length);
   const likeCount = countLikes();
   const emojis = getAvatarEmojis();
   const memberSince = new Date(profile.createdAt || Date.now()).toLocaleDateString('en-US', {
@@ -267,9 +275,10 @@ function renderProfileView(app, profile) {
     year: 'numeric',
   });
 
-  const avatarVisual = profile.photoURL
+  const safePhoto = getSafePhotoUrl(profile.photoURL);
+  const avatarVisual = safePhoto
     ? `<div class="profile-avatar-wrap">
-         <img src="${escapeHtml(profile.photoURL)}" alt="${escapeHtml(profile.name)}" class="profile-avatar-img" referrerpolicy="no-referrer" />
+         <img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(profile.name)}" class="profile-avatar-img" referrerpolicy="no-referrer" />
          <span class="profile-avatar-badge" title="Your floral badge">${escapeHtml(profile.avatar || '🌸')}</span>
        </div>`
     : `<div class="profile-avatar-large">${escapeHtml(profile.avatar || '🌸')}</div>`;
@@ -321,9 +330,9 @@ function renderProfileView(app, profile) {
           </div>
         </div>
 
-        ${savedBouquets.length > 0 ? `
-          <div class="profile-history animate-in" style="animation-delay: 0.12s;">
-            <h2 class="section-title" style="margin-bottom: 1rem;">My Bouquet History</h2>
+        <div class="profile-history animate-in" style="animation-delay: 0.12s;">
+          <h2 class="section-title" style="margin-bottom: 1rem;">My Bouquet History (${savedBouquets.length})</h2>
+          ${savedBouquets.length > 0 ? `
             <div class="profile-history-list">
               ${savedBouquets.map((b) => {
     const date = new Date(b.date).toLocaleDateString('en-US', {
@@ -332,23 +341,30 @@ function renderProfileView(app, profile) {
     const flowerNames = [...new Set(b.flowers || [])].map((id) => id.charAt(0).toUpperCase() + id.slice(1));
     const viewHref = buildViewUrl(b);
     const editHref = buildBuilderUrl(b);
+    const recipientPart = b.to ? `To ${b.to} · ` : '';
+    const msgPart = b.message ? ` · "${b.message}"` : '';
     return `
                 <div class="history-item">
                   <div class="history-item-icon">${escapeHtml(profile.avatar || '💐')}</div>
                   <div class="history-item-details">
-                    <span class="history-item-flowers">${escapeHtml(flowerNames.join(', '))}</span>
-                    <span class="history-item-date">${escapeHtml(date)}${b.message ? ` · "${escapeHtml(b.message)}"` : ''}</span>
+                    <span class="history-item-flowers">${escapeHtml(recipientPart)}${escapeHtml(flowerNames.join(', '))}</span>
+                    <span class="history-item-date">${escapeHtml(date)}${escapeHtml(msgPart)}</span>
                   </div>
                   <div class="history-item-actions">
-                    <a href="${editHref}" class="history-link">Edit</a>
-                    <a href="${viewHref}" class="history-link">Open</a>
+                    <a href="${escapeHtml(editHref)}" class="history-link">Edit</a>
+                    <a href="${escapeHtml(viewHref)}" class="history-link">Open</a>
+                    <button type="button" class="history-link history-delete-btn" data-delete-id="${b.id}" title="Delete bouquet">×</button>
                   </div>
                 </div>
               `;
   }).join('')}
             </div>
-          </div>
-        ` : ''}
+          ` : `
+            <p class="signin-subtitle" style="margin-bottom: 0;">
+              No bouquets saved yet—build your first bouquet and it will automatically appear here!
+            </p>
+          `}
+        </div>
 
         <div class="profile-actions animate-in" style="animation-delay: 0.2s;">
           <a href="/bouquet?mode=color" class="btn btn-primary">Build a Bouquet</a>
@@ -368,6 +384,16 @@ function renderProfileView(app, profile) {
       if (updated) {
         updateNavbarAuth();
         renderProfileView(app, updated);
+      }
+    });
+  });
+
+  document.querySelectorAll('.history-delete-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.deleteId);
+      if (Number.isFinite(id)) {
+        deleteSavedBouquet(id);
+        renderProfileView(app, getProfile() || profile);
       }
     });
   });

@@ -166,7 +166,7 @@ export function renderHome(app) {
           <span>${pick3.name}</span>
         </div>
       </div>
-      <a href="${todaysPickHref}" class="btn btn-secondary btn-small" id="btn-todays-pick">Try This Combo</a>
+      <a href="${todaysPickHref.replace(/"/g, '&quot;')}" class="btn btn-secondary btn-small" id="btn-todays-pick">Try This Combo</a>
     </div>
   `;
 

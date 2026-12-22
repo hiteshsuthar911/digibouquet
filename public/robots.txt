@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://digibouquet-sooty.vercel.app/sitemap.xml
-Sitemap: https://digibouquet-sooty.vercel.app/sitemap-main.xml
+Sitemap: https://vipiksha.com/sitemap.xml

@@ -1,6 +1,24 @@
 // Clean History-API SPA router with legacy hash migration and safe page transitions
 let activeRouter = null;
 
+export function sanitizeInternalPath(target, fallback = '/') {
+  if (typeof target !== 'string') return fallback;
+  const trimmed = target.trim();
+  // Reject protocol-relative (//evil.com), backslash (/\evil.com), and external schemes
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (parsed.origin !== window.location.origin) {
+      return fallback;
+    }
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return fallback;
+  }
+}
+
 export class Router {
   constructor(routes) {
     this.routes = routes;
@@ -25,14 +43,12 @@ export class Router {
       if (anchor.hasAttribute('download') || anchor.getAttribute('target') === '_blank') return;
 
       const href = anchor.getAttribute('href');
-      if (!href || href.startsWith('#') || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+      if (!href || !href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\')) {
         return;
       }
 
-      if (href.startsWith('/')) {
-        e.preventDefault();
-        navigate(href);
-      }
+      e.preventDefault();
+      navigate(href);
     });
   }
 
@@ -120,7 +136,8 @@ export function getCurrentPath() {
 }
 
 export function navigate(path, { replace = false, force = false } = {}) {
-  const target = path.startsWith('/') ? path : `/${path}`;
+  const raw = path.startsWith('/') ? path : `/${path}`;
+  const target = sanitizeInternalPath(raw, '/');
   const current = `${window.location.pathname}${window.location.search}`;
 
   if (!force && current === target) {

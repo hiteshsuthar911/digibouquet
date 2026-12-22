@@ -5,7 +5,6 @@ import { initAudio, playPlopSound, playChimeSound, playRustleSound } from '../ut
 import { celebrate } from '../utils/confetti.js';
 import { isLoggedIn, getProfile, isAuthReady, waitForAuthReady, subscribeAuth } from '../utils/auth.js';
 import { showLoginPrompt } from './profile.js';
-import { openDonateModal } from '../utils/donate.js';
 
 let selectedFlowers = {}; // { flowerId: count }
 let undoStack = [];
@@ -22,6 +21,8 @@ let cardStyle = 'classic'; // 'classic' | 'rose' | 'gold' | 'sage'
 let wrappingPaperClass = 'wrap-classic';
 let currentPositions = null;
 let hasCustomDragPositions = false;
+let currentBouquetId = null;
+let hasCountedCurrentBouquet = false;
 let isBuilderActiveOnRoute = false;
 
 const CARD_STYLES = [
@@ -292,13 +293,19 @@ export function getBouquetCount() {
   return parseInt(localStorage.getItem('digibouquet-created-count') || '0', 10);
 }
 
-// --- Save to My Garden ---
+// --- Save to My Garden & Profile History ---
 function saveBouquetToGarden() {
   const profile = getProfile();
   const key = 'digibouquet-my-bouquets';
-  const saved = JSON.parse(localStorage.getItem(key) || '[]');
+  const saved = getSavedBouquets();
+  const isNew = !currentBouquetId;
+  if (!currentBouquetId) {
+    currentBouquetId = Date.now();
+  }
+
+  const existingIdx = saved.findIndex((b) => b.id === currentBouquetId);
   const bouquet = {
-    id: Date.now(),
+    id: currentBouquetId,
     flowers: getSelectedFlowerList(),
     seed: normalizeSeed(arrangementSeed),
     greeneryIndex,
@@ -309,21 +316,35 @@ function saveBouquetToGarden() {
     from: bouquetFrom,
     cardStyle,
     customPositions: hasCustomDragPositions ? currentPositions : null,
-    date: new Date().toISOString(),
+    date: existingIdx >= 0 ? saved[existingIdx].date : new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     creatorUid: profile?.uid || '',
     creatorName: profile ? profile.name : 'Anonymous',
     creatorAvatar: profile ? profile.avatar : '🌸',
     creatorPhotoURL: profile?.photoURL || '',
   };
-  saved.unshift(bouquet);
-  if (saved.length > 20) saved.pop();
+
+  if (existingIdx >= 0) {
+    saved[existingIdx] = bouquet;
+  } else {
+    saved.unshift(bouquet);
+  }
+
+  if (saved.length > 30) saved.length = 30;
   localStorage.setItem(key, JSON.stringify(saved));
+
+  if ((isNew || !hasCountedCurrentBouquet) && !hasCountedCurrentBouquet) {
+    hasCountedCurrentBouquet = true;
+    incrementBouquetCounter();
+  }
+
   return bouquet;
 }
 
 export function getSavedBouquets() {
   try {
-    return JSON.parse(localStorage.getItem('digibouquet-my-bouquets') || '[]');
+    const parsed = JSON.parse(localStorage.getItem('digibouquet-my-bouquets') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -334,6 +355,10 @@ export function deleteSavedBouquet(id) {
   const saved = getSavedBouquets();
   const filtered = saved.filter((b) => b.id !== id);
   localStorage.setItem(key, JSON.stringify(filtered));
+  if (id === currentBouquetId) {
+    currentBouquetId = null;
+    hasCountedCurrentBouquet = false;
+  }
 }
 
 // --- Surprise Me ---
@@ -378,8 +403,8 @@ function setupDragAndDrop() {
       dragTarget.style.animation = 'none';
       dragTarget.style.opacity = '1';
       const pos = getPos(e);
-      dragOffsetX = pos.x - parseFloat(dragTarget.style.left || '0');
-      dragOffsetY = pos.y - parseFloat(dragTarget.style.top || '0');
+      dragOffsetX = pos.x - dragTarget.offsetLeft;
+      dragOffsetY = pos.y - dragTarget.offsetTop;
       dragTarget.style.zIndex = '100';
       dragTarget.style.cursor = 'grabbing';
       dragTarget.style.transition = 'none';
@@ -391,10 +416,14 @@ function setupDragAndDrop() {
     if (!dragTarget) return;
     e.preventDefault();
     const pos = getPos(e);
-    const newX = Math.max(0, Math.min(canvas.offsetWidth - 60, pos.x - dragOffsetX));
-    const newY = Math.max(0, Math.min(canvas.offsetHeight - 60, pos.y - dragOffsetY));
-    dragTarget.style.left = `${newX}px`;
-    dragTarget.style.top = `${newY}px`;
+    const canvasW = canvas.offsetWidth || 520;
+    const canvasH = canvas.offsetHeight || 580;
+    const flowerW = dragTarget.offsetWidth || 80;
+    const flowerH = dragTarget.offsetHeight || 80;
+    const newX = Math.max(0, Math.min(canvasW - flowerW, pos.x - dragOffsetX));
+    const newY = Math.max(0, Math.min(canvasH - flowerH, pos.y - dragOffsetY));
+    dragTarget.style.left = `${(newX / canvasW) * 100}%`;
+    dragTarget.style.top = `${(newY / canvasH) * 100}%`;
   }
 
   function onEnd() {
@@ -403,11 +432,14 @@ function setupDragAndDrop() {
       if (idxStr !== null && currentPositions) {
         const idx = parseInt(idxStr, 10);
         if (currentPositions[idx]) {
-          const scaleX = 520 / (canvas.offsetWidth || 520);
-          const scaleY = 580 / (canvas.offsetHeight || 580);
-          currentPositions[idx].x = Math.round((parseFloat(dragTarget.style.left) || 0) * scaleX);
-          currentPositions[idx].y = Math.round((parseFloat(dragTarget.style.top) || 0) * scaleY);
+          const canvasW = canvas.offsetWidth || 520;
+          const canvasH = canvas.offsetHeight || 580;
+          currentPositions[idx].x = Math.round((dragTarget.offsetLeft / canvasW) * 520);
+          currentPositions[idx].y = Math.round((dragTarget.offsetTop / canvasH) * 580);
           hasCustomDragPositions = true;
+          if (isLoggedIn() && currentBouquetId) {
+            saveBouquetToGarden();
+          }
         }
       }
       dragTarget.style.cursor = 'grab';
@@ -718,6 +750,10 @@ function renderArrangement(app) {
   const positions = currentPositions;
   const monoClass = currentMode === 'mono' ? 'mono-mode' : '';
 
+  if (isLoggedIn() && flowerList.length > 0) {
+    saveBouquetToGarden();
+  }
+
   app.innerHTML = `
     <div class="page-frame ${monoClass}">
       <div class="arrangement-page">
@@ -767,8 +803,8 @@ function renderArrangement(app) {
                 data-index="${i}"
                 onload="this.classList.add('loaded')"
                 style="
-                  left: ${p.x}px;
-                  top: ${p.y}px;
+                  left: ${(p.x / 520) * 100}%;
+                  top: ${(p.y / 580) * 100}%;
                   transform: rotate(${p.rotation}deg) scale(${p.scale});
                   z-index: ${p.zIndex};
                   animation: fadeInBloom 0.45s ease ${i * 0.05}s forwards;
@@ -841,6 +877,10 @@ function renderFinish(app) {
   }
   const positions = currentPositions;
   const monoClass = currentMode === 'mono' ? 'mono-mode' : '';
+
+  if (isLoggedIn() && flowerList.length > 0) {
+    saveBouquetToGarden();
+  }
   const profile = getProfile();
   if (!bouquetFrom && profile?.name) {
     bouquetFrom = profile.name;
@@ -991,7 +1031,7 @@ function renderFinish(app) {
         <div class="share-link-panel" id="share-link-panel">
           <div class="share-link-header">
             <span class="share-link-title">🔗 Shareable Bouquet Link</span>
-            <a href="${initialPreviewPath}" target="_blank" rel="noopener noreferrer" class="btn-link share-preview-link" id="btn-preview-link">
+            <a href="${escapeHtml(initialPreviewPath)}" target="_blank" rel="noopener noreferrer" class="btn-link share-preview-link" id="btn-preview-link">
               Preview Gift ↗
             </a>
           </div>
@@ -1032,15 +1072,6 @@ function renderFinish(app) {
           <button class="btn btn-secondary btn-small" id="btn-new">Start Over</button>
         </div>
 
-        <div class="founder-donate-banner animate-in" style="animation-delay: 0.25s;">
-          <p class="founder-donate-text">
-            Loved crafting this bouquet? Support the founder with any amount you wish.
-          </p>
-          <button class="btn btn-secondary btn-small founder-donate-btn" id="btn-donate-founder" type="button">
-            💛 Donate to Founder
-          </button>
-        </div>
-
         <div class="share-toast" id="share-toast">Link copied to clipboard!</div>
         <div class="share-toast" id="save-toast">Saved to My Garden!</div>
         <div class="share-toast" id="copy-toast">Image copied to clipboard!</div>
@@ -1049,6 +1080,11 @@ function renderFinish(app) {
   `;
 
   setTimeout(() => celebrate(), 300);
+
+  // Automatically record finished bouquet in Profile & My Garden history
+  if (isLoggedIn()) {
+    saveBouquetToGarden();
+  }
 
   const finishFlowers = document.querySelectorAll('#finish-preview .bouquet-flower');
   finishFlowers.forEach((flower, i) => {
@@ -1122,6 +1158,10 @@ function renderFinish(app) {
     }
     if (liveCard) {
       liveCard.className = `greeting-card greeting-card-preview card-style-${cardStyle}`;
+    }
+
+    if (isLoggedIn() && currentBouquetId) {
+      saveBouquetToGarden();
     }
   }
 
@@ -1220,7 +1260,6 @@ function renderFinish(app) {
   }
 
   document.getElementById('btn-copy-link').addEventListener('click', (e) => {
-    incrementBouquetCounter();
     copyShareLink(e.currentTarget);
   });
 
@@ -1237,12 +1276,10 @@ function renderFinish(app) {
   });
 
   document.getElementById('btn-download').addEventListener('click', () => {
-    incrementBouquetCounter();
     downloadBouquet();
   });
 
   document.getElementById('btn-share').addEventListener('click', () => {
-    incrementBouquetCounter();
     shareBouquet();
     const panel = document.getElementById('share-link-panel');
     if (panel) {
@@ -1254,7 +1291,6 @@ function renderFinish(app) {
 
   const completeSave = () => {
     saveBouquetToGarden();
-    incrementBouquetCounter();
     const toast = document.getElementById('save-toast');
     if (toast) {
       toast.classList.add('visible');
@@ -1309,10 +1345,6 @@ function renderFinish(app) {
   document.getElementById('btn-new').addEventListener('click', () => {
     resetBuilder();
     renderPicker(app);
-  });
-
-  document.getElementById('btn-donate-founder').addEventListener('click', () => {
-    openDonateModal();
   });
 }
 
@@ -1396,6 +1428,8 @@ function resetBuilder() {
   wrappingPaperClass = 'wrap-classic';
   currentPositions = null;
   hasCustomDragPositions = false;
+  currentBouquetId = null;
+  hasCountedCurrentBouquet = false;
 }
 
 function generateShareUrl() {
@@ -1509,8 +1543,8 @@ export function renderSharedView(app, params = new URLSearchParams()) {
       if (!pair) return;
       const [px, py] = pair.split('.').map(Number);
       if (Number.isFinite(px) && Number.isFinite(py)) {
-        p.x = px;
-        p.y = py;
+        p.x = Math.max(0, Math.min(460, px));
+        p.y = Math.max(0, Math.min(520, py));
       }
     });
   }

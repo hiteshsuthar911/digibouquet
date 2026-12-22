@@ -6,7 +6,6 @@ import { renderGarden } from './pages/garden.js';
 import { renderProfile, renderLogin } from './pages/profile.js';
 import { renderAbout } from './pages/about.js';
 import { renderNotFound } from './pages/notfound.js';
-import { renderDonationStatus } from './utils/donate.js';
 import { initThemeToggle } from './theme.js';
 import { initMuteToggle } from './utils/audio.js';
 import { initNavbar, updateNavbarAuth } from './components/navbar.js';
@@ -14,7 +13,7 @@ import { initAuth } from './utils/auth.js';
 import { inject } from '@vercel/analytics';
 
 const app = document.getElementById('app');
-const SEO_BASE_URL = 'https://digibouquet-sooty.vercel.app';
+const SEO_BASE_URL = window.location.origin;
 
 const SEO_DEFAULT = {
   title: 'Digibouquet | Send a Digital Flower Bouquet',
@@ -147,16 +146,6 @@ const router = new Router({
         path: '/about',
       });
       renderAbout(app);
-    },
-  },
-  '/donation-status': {
-    render: (params) => {
-      updateSeo({
-        title: 'Donation Status | Digibouquet',
-        description: 'PayU donation confirmation and transaction receipt.',
-        path: '/donation-status',
-      });
-      renderDonationStatus(app, params);
     },
   },
   '*': {

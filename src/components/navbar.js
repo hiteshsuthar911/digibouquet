@@ -23,6 +23,16 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function getSafePhotoUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
 export function initNavbar() {
   if (document.getElementById('site-nav')) return;
 
@@ -94,8 +104,9 @@ export function updateNavbarAuth() {
   const profile = getProfile();
   if (profile) {
     const firstName = escapeHtml((profile.name || 'Profile').split(' ')[0]);
-    const avatarHtml = profile.photoURL
-      ? `<img src="${escapeHtml(profile.photoURL)}" alt="${escapeHtml(profile.name)}" class="nav-auth-avatar-img" referrerpolicy="no-referrer" />`
+    const safePhoto = getSafePhotoUrl(profile.photoURL);
+    const avatarHtml = safePhoto
+      ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(profile.name)}" class="nav-auth-avatar-img" referrerpolicy="no-referrer" />`
       : `<span class="nav-auth-avatar-emoji">${escapeHtml(profile.avatar || '🌸')}</span>`;
 
     btn.classList.add('signed-in');

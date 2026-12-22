@@ -431,9 +431,10 @@ body[data-theme="light"] .nav-icon-btn .icon-moon {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  min-height: calc(100vh - 64px);
+  width: 100%;
   text-align: center;
-  padding: 2rem 1.5rem;
+  padding: 2rem 1.25rem;
   position: relative;
 }
 
@@ -444,8 +445,8 @@ body[data-theme="light"] .nav-icon-btn .icon-moon {
   top: 15%;
   left: 50%;
   transform: translateX(-50%);
-  width: 500px;
-  height: 500px;
+  width: min(500px, 94vw);
+  height: min(500px, 94vw);
   background: radial-gradient(ellipse,
       rgba(232, 160, 180, 0.08) 0%,
       rgba(212, 165, 116, 0.04) 40%,
@@ -951,6 +952,7 @@ body[data-theme="light"] .nav-icon-btn .icon-moon {
    FINISH VIEW
    ========================= */
 .finish-page {
+  width: 100%;
   max-width: 600px;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
@@ -1263,8 +1265,8 @@ body[data-theme="light"] .nav-icon-btn .icon-moon {
 
 .garden-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 1.75rem;
   max-width: 1280px;
   width: 100%;
   padding: 0 1rem;
@@ -1440,8 +1442,8 @@ body[data-theme="light"] .nav-icon-btn .icon-moon {
 
 /* Garden card flowers — bigger and visible */
 .garden-card .bouquet-flower {
-  width: 90px !important;
-  height: 90px !important;
+  width: 26% !important;
+  height: 26% !important;
   opacity: 1 !important;
 }
 
@@ -1634,8 +1636,8 @@ body[data-theme="light"] .share-toast {
     inset 0 0 20px rgba(255, 255, 255, 0.2),
     inset 5px 0 15px rgba(255, 255, 255, 0.5),
     0 10px 20px rgba(0, 0, 0, 0.1) !important;
-  width: 120px !important;
-  height: 220px !important;
+  width: clamp(92px, 23vw, 120px) !important;
+  height: clamp(145px, 38vw, 220px) !important;
 }
 
 .vase-ceramic {
@@ -1647,8 +1649,8 @@ body[data-theme="light"] .share-toast {
     inset -10px -10px 20px rgba(0, 0, 0, 0.1),
     inset 10px 10px 20px rgba(255, 255, 255, 0.4),
     0 15px 25px rgba(0, 0, 0, 0.15) !important;
-  width: 130px !important;
-  height: 200px !important;
+  width: clamp(100px, 25vw, 130px) !important;
+  height: clamp(135px, 35vw, 200px) !important;
   transform: translateX(-50%) translateY(20px) !important;
   background-image: radial-gradient(circle at 30% 30%,
       rgba(255, 255, 255, 0.2) 0%,
@@ -1722,9 +1724,17 @@ body[data-theme="light"] .theme-toggle .icon-moon {
    RESPONSIVE
    ========================= */
 @media (max-width: 768px) {
+  .builder-page {
+    padding: 1.5rem 1rem 9.5rem;
+  }
+
+  .arrangement-page {
+    padding: 1.5rem 1rem 3rem;
+  }
+
   .flower-grid {
-    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-    gap: 0.7rem;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 0.75rem;
   }
 
   .flower-card {
@@ -1732,64 +1742,170 @@ body[data-theme="light"] .theme-toggle .icon-moon {
   }
 
   .flower-card-img {
-    width: 60px;
-    height: 60px;
+    width: 64px;
+    height: 64px;
   }
 
-  .bouquet-canvas {
-    width: 95vw;
-    height: 60vh;
+  .bouquet-canvas,
+  .finish-preview {
+    width: min(440px, 94vw);
+    height: auto;
+    aspect-ratio: 520 / 580;
+  }
+
+  .reveal-wrapper {
+    min-height: 330px;
   }
 
   .bouquet-flower {
-    width: 90px;
-    height: 90px;
+    width: clamp(72px, 20vw, 105px);
+    height: clamp(72px, 20vw, 105px);
   }
 
-  .finish-preview {
-    width: 92vw;
-    height: 55vh;
+  .bouquet-wrap {
+    width: clamp(104px, 27vw, 132px);
+    height: clamp(160px, 40vw, 205px);
+  }
+
+  .garden-page {
+    padding: 1.5rem 1rem 3rem;
   }
 
   .garden-grid {
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
     gap: 1.2rem;
+    padding: 0;
   }
 
   .selection-bar {
     flex-wrap: wrap;
     gap: 0.5rem;
-    padding: 0.8rem 1rem;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .undo-redo-controls {
+    margin-right: 0 !important;
   }
 }
 
 @media (max-width: 480px) {
+  .builder-page {
+    padding: 1.25rem 0.75rem 10.5rem;
+  }
+
+  .site-nav-links {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
   .flower-grid {
     grid-template-columns: repeat(3, 1fr);
+    gap: 0.55rem;
   }
 
   .home-hero-flower {
-    width: 140px;
+    width: 135px;
+    margin-bottom: 1.25rem;
+  }
+
+  .todays-pick {
+    width: 100%;
+    padding: 1.15rem 1rem;
+  }
+
+  .todays-pick-flower img {
+    width: 42px;
+    height: 42px;
   }
 
   .garden-grid {
     grid-template-columns: 1fr;
-    max-width: 340px;
+    max-width: 360px;
   }
 
   .btn {
-    padding: 0.7rem 1.5rem;
-    font-size: 0.7rem;
+    padding: 0.7rem 1.4rem;
+    font-size: 0.72rem;
   }
 
   .btn-small {
-    padding: 0.55rem 1.1rem;
-    font-size: 0.65rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.68rem;
   }
 
   .garden-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .garden-tab {
+    padding: 0.55rem 1rem;
+    font-size: 0.7rem;
+  }
+
+  .greeting-card {
+    width: 100%;
+    padding: 1.4rem 1.2rem;
+  }
+
+  .greeting-card-text {
+    font-size: 1rem;
+  }
+
+  .note-builder-card,
+  .share-link-panel,
+  .signin-card,
+  .profile-card,
+  .about-card {
+    padding: 1.25rem 1rem;
+  }
+
+  .profile-stats {
+    gap: 1.35rem;
+  }
+
+  .shortcut-key {
+    white-space: normal;
+  }
+
+  .share-link-row {
     flex-direction: column;
-    gap: 0.3rem;
+    align-items: stretch;
+  }
+
+  .history-item {
+    flex-wrap: wrap;
+  }
+
+  .history-item-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .nav-auth-name {
+    display: none;
+  }
+
+  .nav-auth-btn.signed-in {
+    padding: 0 0.4rem;
+  }
+
+  .scroll-top-btn {
+    width: 38px;
+    height: 38px;
+    bottom: 1.1rem;
+    right: 0.85rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .flower-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .avatar-grid {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
@@ -2497,6 +2613,19 @@ body[data-theme="light"] .auth-notice-box {
   color: var(--accent-blush);
 }
 
+.history-delete-btn {
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+}
+
+.history-delete-btn:hover {
+  color: #ff6b6b;
+  border-color: rgba(255, 107, 107, 0.5);
+  background: rgba(255, 107, 107, 0.1);
+}
+
 /* --- Profile Actions --- */
 .profile-actions {
   display: flex;
@@ -2955,235 +3084,6 @@ body[data-theme="light"] .auth-notice-box {
   .meanings-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-}
-
-/* =========================
-   FOUNDER DONATION BANNER & PAYU MODAL
-   ========================= */
-.founder-donate-banner {
-  margin-top: 1.5rem;
-  padding: 1.1rem 1.4rem;
-  max-width: 460px;
-  width: 100%;
-  background: linear-gradient(135deg, rgba(212, 165, 116, 0.09), rgba(232, 160, 180, 0.05));
-  border: 1px solid var(--border-warm);
-  border-radius: var(--radius-card);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.founder-donate-text {
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.founder-donate-btn {
-  border-color: var(--border-warm);
-  color: var(--accent-gold);
-}
-
-.donate-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 11000;
-  background: rgba(8, 8, 8, 0.72);
-  backdrop-filter: blur(5px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.18s ease;
-  padding: 1rem;
-}
-
-.donate-modal-overlay.visible {
-  opacity: 1;
-}
-
-.donate-modal-card {
-  width: min(440px, 100%);
-  max-height: 92vh;
-  overflow-y: auto;
-  background: var(--bg-card);
-  border: 1px solid var(--border-warm);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-float);
-  text-align: center;
-  padding: 1.7rem 1.4rem 1.5rem;
-  position: relative;
-  transform: translateY(12px) scale(0.98);
-  transition: transform 0.18s ease;
-}
-
-.donate-modal-overlay.visible .donate-modal-card {
-  transform: translateY(0) scale(1);
-}
-
-.donate-modal-close {
-  position: absolute;
-  top: 0.65rem;
-  right: 0.9rem;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 1.5rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.donate-modal-close:hover {
-  color: var(--text-primary);
-}
-
-.donate-modal-icon {
-  font-size: 1.8rem;
-  margin-bottom: 0.4rem;
-}
-
-.donate-modal-title {
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  color: var(--text-primary);
-  margin-bottom: 0.4rem;
-}
-
-.donate-modal-text {
-  font-size: 0.82rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-  margin-bottom: 1.1rem;
-}
-
-.donate-presets {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-bottom: 1rem;
-}
-
-.donate-preset-btn {
-  padding: 0.42rem 0.9rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-deep);
-  color: var(--text-secondary);
-  font-family: var(--font-body);
-  font-size: 0.8rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.donate-preset-btn:hover {
-  border-color: var(--accent-gold);
-  color: var(--accent-gold);
-}
-
-.donate-preset-btn.active {
-  background: linear-gradient(135deg, var(--accent-rose), var(--accent-copper));
-  color: #111;
-  border-color: transparent;
-  font-weight: 600;
-}
-
-body[data-theme="light"] .donate-preset-btn.active {
-  color: #fff;
-}
-
-.donate-row-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
-}
-
-@media (max-width: 460px) {
-  .donate-row-2 {
-    grid-template-columns: 1fr;
-  }
-}
-
-.donate-custom-field {
-  text-align: left;
-  margin-bottom: 0.85rem;
-}
-
-.donate-custom-field label {
-  display: block;
-  font-size: 0.68rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
-  margin-bottom: 0.35rem;
-}
-
-.donate-amount-input-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.donate-currency-prefix {
-  position: absolute;
-  left: 0.9rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--accent-gold);
-  pointer-events: none;
-}
-
-.donate-amount-input {
-  padding-left: 1.9rem !important;
-  font-weight: 600;
-}
-
-.donate-modal-actions {
-  display: flex;
-  gap: 0.6rem;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.donate-submit-btn {
-  width: 100%;
-}
-
-.donate-powered-by {
-  margin-top: 0.85rem;
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.donate-receipt-box {
-  background: var(--bg-deep);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 0.85rem 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.donate-receipt-label {
-  display: block;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.donate-receipt-id {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  color: var(--accent-gold);
-  word-break: break-all;
 }
 
 /* =========================
