@@ -171,10 +171,19 @@ export function signInWithGoogle() {
   return signInWithOAuthProvider(createGoogleProvider, 'Google');
 }
 
+export function isAppleAuthEnabled() {
+  return import.meta.env.VITE_APPLE_AUTH_ENABLED === 'true';
+}
+
 /**
  * Sign in with Apple via Firebase Auth (popup with redirect fallback).
  */
-export function signInWithApple() {
+export async function signInWithApple() {
+  if (!isAppleAuthEnabled()) {
+    const error = new Error('Sign in with Apple is currently in development mode. Please use Continue with Google!');
+    error.code = 'auth/apple-dev-mode';
+    throw error;
+  }
   return signInWithOAuthProvider(createAppleProvider, 'Apple');
 }
 
@@ -237,6 +246,8 @@ export async function logout() {
 export function formatAuthError(err) {
   const code = err?.code || '';
   switch (code) {
+    case 'auth/apple-dev-mode':
+      return 'Sign in with Apple is currently in development mode. Please continue with Google for now.';
     case 'auth/not-configured':
       return 'Firebase configuration is missing. Add your Firebase keys in .env or configure them below.';
     case 'auth/popup-closed-by-user':

@@ -62,6 +62,25 @@ function parseFirebaseSnippet(raw) {
   return Object.keys(result).length > 0 ? result : null;
 }
 
+function showDevModeNotification(text) {
+  const existing = document.getElementById('dev-mode-toast');
+  if (existing) existing.remove();
+
+  const toast = document.createElement('div');
+  toast.id = 'dev-mode-toast';
+  toast.className = 'share-toast dev-mode-toast';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  toast.textContent = text;
+  document.body.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add('visible'));
+  setTimeout(() => {
+    toast.classList.remove('visible');
+    setTimeout(() => toast.remove(), 300);
+  }, 3200);
+}
+
 function getSafePhotoUrl(url) {
   if (!url || typeof url !== 'string') return '';
   try {
@@ -194,8 +213,9 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
   const appleBtn = document.getElementById('btn-apple-signin');
   const appleLabel = document.getElementById('apple-btn-label');
 
-  function showError(msg) {
+  function showError(msg, isDevNotice = false) {
     errorBox.textContent = msg;
+    errorBox.className = isDevNotice ? 'auth-notice-box' : 'auth-error-box';
     errorBox.hidden = false;
   }
 
@@ -226,7 +246,12 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
           navigate(safeTarget === '/login' ? '/profile' : safeTarget, { replace: true });
         }
       } catch (err) {
-        showError(formatAuthError(err));
+        const isDev = err?.code === 'auth/apple-dev-mode';
+        const message = formatAuthError(err);
+        showError(message, isDev);
+        if (isDev) {
+          showDevModeNotification(`🍎 ${message}`);
+        }
         googleBtn.disabled = false;
         appleBtn.disabled = false;
         labelEl.textContent = defaultText;
@@ -523,8 +548,14 @@ export function showLoginPrompt(message, onSuccess) {
           }
         }
       } catch (err) {
-        errBox.textContent = formatAuthError(err);
+        const isDev = err?.code === 'auth/apple-dev-mode';
+        const msg = formatAuthError(err);
+        errBox.className = isDev ? 'auth-notice-box' : 'auth-error-box';
+        errBox.textContent = msg;
         errBox.hidden = false;
+        if (isDev) {
+          showDevModeNotification(`🍎 ${msg}`);
+        }
         gBtn.disabled = false;
         aBtn.disabled = false;
         btn.querySelector('span').textContent = defaultLabel;
