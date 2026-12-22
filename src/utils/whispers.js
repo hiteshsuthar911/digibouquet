@@ -62,18 +62,25 @@ const WHISPERS_FOR_VII = [
 ];
 
 const INITIAL_DELAY_MS = 1200;
-const VISIBLE_DURATION_MS = 5600;
-const GAP_BETWEEN_MS = 2200;
+const VISIBLE_DURATION_MS = 6500;
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+const LAST_WHISPER_STORAGE_KEY = 'digibouquet_last_whisper';
 
 let containerEl = null;
 let showTimer = null;
 let hideTimer = null;
 let deck = [];
 let lastShownMessage = '';
+try {
+  lastShownMessage = sessionStorage.getItem(LAST_WHISPER_STORAGE_KEY) || '';
+} catch {
+  lastShownMessage = '';
+}
 let isPaused = false;
 let isHovered = false;
 let remainingMs = VISIBLE_DURATION_MS;
 let currentStartedAt = 0;
+let nextScheduledAt = 0;
 let initialized = false;
 
 function refillDeck() {
@@ -95,6 +102,11 @@ function getNextWhisper() {
   }
   const item = deck.shift();
   lastShownMessage = item.message;
+  try {
+    sessionStorage.setItem(LAST_WHISPER_STORAGE_KEY, item.message);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
   return item;
 }
 
@@ -120,6 +132,17 @@ function clearTimers() {
   }
 }
 
+function scheduleNextFiveMinWhisper(delayMs = FIVE_MINUTES_MS) {
+  if (showTimer) clearTimeout(showTimer);
+  if (isPaused) return;
+  nextScheduledAt = Date.now() + delayMs;
+  showTimer = setTimeout(() => {
+    if (!isPaused) {
+      showNextWhisper();
+    }
+  }, delayMs);
+}
+
 function dismissCurrentToast(scheduleNext = true) {
   clearTimers();
   const stack = ensureContainer();
@@ -132,9 +155,7 @@ function dismissCurrentToast(scheduleNext = true) {
     }, 360);
   }
   if (scheduleNext && !isPaused) {
-    showTimer = setTimeout(() => {
-      showNextWhisper();
-    }, GAP_BETWEEN_MS);
+    scheduleNextFiveMinWhisper(FIVE_MINUTES_MS);
   }
 }
 
@@ -243,20 +264,30 @@ export function initViiWhispers() {
   initialized = true;
   ensureContainer();
 
-  // Seed opening deck so the first note showcases Still Waiting, Saudade, or Evermore
+  // Seed opening deck so the first note on load/refresh showcases Still Waiting, Saudade, or Evermore
   refillDeck();
   const featuredIdx = deck.findIndex((item) =>
-    item.type === 'still-waiting' || item.type === 'saudade' || item.type === 'evermore'
+    (item.type === 'still-waiting' || item.type === 'saudade' || item.type === 'evermore') &&
+    item.message !== lastShownMessage
   );
   if (featuredIdx > 0) {
     const [featured] = deck.splice(featuredIdx, 1);
     deck.unshift(featured);
   }
 
-  // Start endless gentle notification cycle on website open
+  // Show immediately when website opens or refreshes, then every 5 minutes
   showTimer = setTimeout(() => {
     if (!isPaused) {
       showNextWhisper();
     }
   }, INITIAL_DELAY_MS);
+
+  // If the browser tab sleeps past the 5-minute mark, deliver the next whisper when returning
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || isPaused) return;
+    const hasVisibleToast = Boolean(ensureContainer().querySelector('.vii-whisper-toast'));
+    if (!hasVisibleToast && nextScheduledAt > 0 && Date.now() >= nextScheduledAt) {
+      showNextWhisper();
+    }
+  });
 }
