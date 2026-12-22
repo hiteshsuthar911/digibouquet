@@ -130,13 +130,13 @@ window.addEventListener('digibouquet:route-change', (e) => {
 });
 
 function buildFirestoreRulesSnippet(adminEmail) {
-  const safeEmail = adminEmail || 'your-email@gmail.com';
+  const safeEmail = (adminEmail || 'your-email@gmail.com').trim().toLowerCase();
   return `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /site_visits/{visitId} {
       allow create, update: if request.resource.data.keys().hasAll(['visitId', 'visitedAt']);
-      allow read, delete: if request.auth != null && request.auth.token.email == "${safeEmail}";
+      allow read, delete: if request.auth != null && request.auth.token.email.lower() == "${safeEmail}";
     }
   }
 }`;
@@ -393,16 +393,24 @@ function renderDashboardBody(profile) {
       ? '<span class="admin-source-pill live">● Live Firestore</span>'
       : currentSource === 'loading'
         ? '<span class="admin-source-pill">Connecting…</span>'
-        : '<span class="admin-source-pill fallback">⚠ Local Fallback Only</span>';
+        : currentSource === 'local'
+          ? '<span class="admin-source-pill fallback">⚠ Firebase Not Configured</span>'
+          : '<span class="admin-source-pill fallback">⚠ Firestore Permission / Rules Needed</span>';
 
   const errorBanner = firestoreError
     ? `
       <div class="admin-alert-box">
-        <strong>Firestore Read Notice:</strong> ${escapeHtml(firestoreError.message || 'Unable to read site_visits from Firestore.')}
-        <span>Ensure Cloud Firestore is created in Firebase Console and your Firestore Security Rules allow <code>${escapeHtml(profile.email)}</code> to read <code>site_visits</code>.</span>
+        <strong>Firestore Read Notice (${escapeHtml(firestoreError.code || 'error')}):</strong> ${escapeHtml(firestoreError.message || 'Unable to read site_visits from Firestore.')}
+        <span>Your Firestore database is likely still in locked Production Mode (<code>allow read, write: if false</code>). Open <strong>⚙ Firestore Rules</strong> below, copy the rules, and publish them in <a href="https://console.firebase.google.com/project/digibouquet-e45c4/firestore/databases/-default-/rules" target="_blank" rel="noopener noreferrer" class="about-link">Firebase Console Rules ↗</a>.</span>
       </div>
     `
-    : '';
+    : (currentSource === 'local-fallback'
+      ? `
+        <div class="admin-alert-box">
+          <strong>Local Fallback Active:</strong> Unable to connect to Cloud Firestore yet. Click <strong>⚙ Firestore Rules</strong> and publish the security rules for <code>${escapeHtml(profile.email)}</code>.
+        </div>
+      `
+      : '');
 
   const rowsHtml = filtered.length > 0
     ? filtered.map((v) => {
@@ -537,7 +545,10 @@ function renderDashboardBody(profile) {
     ${errorBanner}
 
     <div id="admin-rules-panel" class="admin-rules-panel" hidden>
-      <p>Paste these rules in <strong>Firebase Console → Firestore Database → Rules</strong> so every visitor can log their visit securely and only your admin Google account can read or delete records:</p>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        <p style="margin:0;">Paste these rules in <strong>Firebase Console → Firestore Database → Rules</strong> (or open <a href="https://console.firebase.google.com/project/digibouquet-e45c4/firestore/databases/-default-/rules" target="_blank" rel="noopener noreferrer" class="about-link">Rules directly ↗</a>) and click <strong>Publish</strong>:</p>
+        <button type="button" class="btn btn-secondary btn-small" id="admin-copy-rules-btn">Copy Rules</button>
+      </div>
       <pre class="admin-code-block">${escapeHtml(buildFirestoreRulesSnippet(profile.email))}</pre>
     </div>
 
@@ -657,6 +668,10 @@ function renderDashboardBody(profile) {
   document.getElementById('admin-rules-toggle')?.addEventListener('click', () => {
     const panel = document.getElementById('admin-rules-panel');
     if (panel) panel.hidden = !panel.hidden;
+  });
+
+  document.getElementById('admin-copy-rules-btn')?.addEventListener('click', (e) => {
+    copyText(buildFirestoreRulesSnippet(profile.email), e.currentTarget, 'Copy Rules');
   });
 
   const searchInput = document.getElementById('admin-search-input');
