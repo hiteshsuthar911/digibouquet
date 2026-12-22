@@ -10,6 +10,7 @@ import { initThemeToggle } from './theme.js';
 import { initMuteToggle } from './utils/audio.js';
 import { initNavbar, updateNavbarAuth } from './components/navbar.js';
 import { initAuth } from './utils/auth.js';
+import { initViiWhispers } from './utils/whispers.js';
 import { inject } from '@vercel/analytics';
 
 const app = document.getElementById('app');
@@ -59,11 +60,12 @@ function updateSeo(seo) {
   canonical.setAttribute('href', pageUrl);
 }
 
-// Initialize theme, audio, navbar, analytics
+// Initialize theme, audio, navbar, whispers, analytics
 initThemeToggle();
 initMuteToggle();
 initNavbar();
 initScrollToTop();
+initViiWhispers();
 inject();
 
 const router = new Router({

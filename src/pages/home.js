@@ -1,6 +1,8 @@
 import { navigate } from '../router.js';
 import { getBouquetCount } from './bouquet.js';
 import { flowers } from '../data/flowers.js';
+import { CREATOR_DETAILS } from '../data/creator.js';
+import { showNextWhisper } from '../utils/whispers.js';
 
 let petalCanvas = null;
 let petalCtx = null;
@@ -198,14 +200,45 @@ export function renderHome(app) {
         </div>
         ${statsHtml}
         ${todaysPickHtml}
+        <section class="home-about-section animate-in animate-delay-4" id="about-section" aria-labelledby="home-about-heading">
+          <div class="home-about-badge">✨ Crafted for ${CREATOR_DETAILS.dedicatedTo}</div>
+          <h2 class="home-about-title" id="home-about-heading">About ${CREATOR_DETAILS.brandName} &amp; Creator</h2>
+          <p class="home-about-story">${CREATOR_DETAILS.story}</p>
+          <div class="creator-details-grid">
+            <div class="creator-detail-item">
+              <span class="creator-detail-label">Creator</span>
+              <strong class="creator-detail-value">${CREATOR_DETAILS.name}</strong>
+            </div>
+            <div class="creator-detail-item">
+              <span class="creator-detail-label">Dedicated To</span>
+              <strong class="creator-detail-value">${CREATOR_DETAILS.dedicatedTo} 🌸</strong>
+            </div>
+            <div class="creator-detail-item">
+              <span class="creator-detail-label">Website</span>
+              <a href="${CREATOR_DETAILS.websiteUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">${CREATOR_DETAILS.domain}</a>
+            </div>
+            <div class="creator-detail-item">
+              <span class="creator-detail-label">GitHub</span>
+              <a href="${CREATOR_DETAILS.githubUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">@${CREATOR_DETAILS.githubHandle}</a>
+            </div>
+          </div>
+          <div class="home-about-actions">
+            <a href="/about" class="btn btn-secondary btn-small" id="home-about-more-btn">Read Full Story</a>
+            <button type="button" class="btn btn-secondary btn-small" id="home-whisper-btn">✨ New Note for Vii</button>
+          </div>
+        </section>
         <div class="home-footer animate-in animate-delay-4">
           <span class="home-footer-credit">
-            a digital flower bouquet builder · <a href="/about" class="about-link" id="btn-about">About</a>
+            made with 🌸 by ${CREATOR_DETAILS.name} for ${CREATOR_DETAILS.dedicatedTo} · <a href="/about" class="about-link" id="btn-about">About</a>
           </span>
         </div>
       </div>
     </div>
   `;
+
+  document.getElementById('home-whisper-btn')?.addEventListener('click', () => {
+    showNextWhisper();
+  });
 
   setTimeout(() => startPetals(), 100);
 }
