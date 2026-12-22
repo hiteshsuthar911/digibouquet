@@ -210,16 +210,16 @@ export function renderHome(app) {
               <strong class="creator-detail-value">${CREATOR_DETAILS.name}</strong>
             </div>
             <div class="creator-detail-item">
+              <span class="creator-detail-label">Role</span>
+              <strong class="creator-detail-value">${CREATOR_DETAILS.role}</strong>
+            </div>
+            <div class="creator-detail-item">
               <span class="creator-detail-label">Dedicated To</span>
               <strong class="creator-detail-value">${CREATOR_DETAILS.dedicatedTo} 🌸</strong>
             </div>
             <div class="creator-detail-item">
               <span class="creator-detail-label">Website</span>
               <a href="${CREATOR_DETAILS.websiteUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">${CREATOR_DETAILS.domain}</a>
-            </div>
-            <div class="creator-detail-item">
-              <span class="creator-detail-label">GitHub</span>
-              <a href="${CREATOR_DETAILS.githubUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">@${CREATOR_DETAILS.githubHandle}</a>
             </div>
           </div>
           <div class="home-about-actions">

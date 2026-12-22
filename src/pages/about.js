@@ -41,14 +41,6 @@ export function renderAbout(app) {
               <span class="creator-detail-label">Website</span>
               <a href="${CREATOR_DETAILS.websiteUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">${CREATOR_DETAILS.domain}</a>
             </div>
-            <div class="creator-detail-item">
-              <span class="creator-detail-label">GitHub</span>
-              <a href="${CREATOR_DETAILS.githubUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">@${CREATOR_DETAILS.githubHandle}</a>
-            </div>
-            <div class="creator-detail-item">
-              <span class="creator-detail-label">Project Repo</span>
-              <a href="${CREATOR_DETAILS.repoUrl}" target="_blank" rel="noopener noreferrer" class="creator-detail-link">hiteshsuthar911/digibouquet</a>
-            </div>
           </div>
           <div class="home-about-actions">
             <button type="button" class="btn btn-secondary btn-small" id="about-whisper-btn">✨ Show Next Whisper for Vii</button>
