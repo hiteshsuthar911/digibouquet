@@ -9,6 +9,7 @@ import {
   subscribeVisits,
   fetchAllVisits,
   deleteVisitRecord,
+  triggerTestVisitRecord,
 } from '../utils/visitorTracker.js';
 
 let activeUnsubscribe = null;
@@ -526,6 +527,7 @@ function renderDashboardBody(profile) {
         <p class="admin-subtitle">Signed in as <strong>${escapeHtml(profile.name)}</strong> (${escapeHtml(profile.email)})</p>
       </div>
       <div class="admin-topbar-actions">
+        <button type="button" class="btn btn-secondary btn-small" id="admin-test-visit-btn">🧪 Log Test Visit</button>
         <button type="button" class="btn btn-secondary btn-small" id="admin-refresh-btn">↻ Refresh</button>
         <button type="button" class="btn btn-secondary btn-small" id="admin-export-btn">⬇ Export CSV</button>
         <button type="button" class="btn btn-secondary btn-small" id="admin-rules-toggle">⚙ Firestore Rules</button>
@@ -625,6 +627,21 @@ function renderDashboardBody(profile) {
     </div>
   `;
 
+  document.getElementById('admin-test-visit-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Logging…';
+    const result = await triggerTestVisitRecord();
+    if (result?.writeError) {
+      firestoreError = result.writeError;
+    }
+    const res = await fetchAllVisits();
+    cachedVisits = res.visits;
+    currentSource = res.source;
+    if (res.error) firestoreError = res.error;
+    renderDashboardBody(profile);
+  });
+
   document.getElementById('admin-refresh-btn')?.addEventListener('click', async () => {
     const res = await fetchAllVisits();
     cachedVisits = res.visits;
@@ -719,7 +736,9 @@ export function renderAdmin(app) {
     (visits, source) => {
       cachedVisits = visits;
       currentSource = source;
-      firestoreError = null;
+      if (source === 'firestore') {
+        firestoreError = null;
+      }
       renderDashboardBody(profile);
     },
     (err) => {

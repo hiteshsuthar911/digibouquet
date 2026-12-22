@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   setDoc,
-  updateDoc,
   getDocs,
   deleteDoc,
   onSnapshot,
@@ -199,6 +198,31 @@ async function fetchIpGeo() {
         result.ipLongitude = typeof data.longitude === 'number' ? data.longitude : result.ipLongitude;
         if (result.city || result.country) {
           result.locationSource = 'IP / Network';
+          return result;
+        }
+      }
+    }
+  } catch {
+    // Try secondary fallback below
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch('https://ipapi.co/json/', { signal: controller.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && !data.error) {
+        result.ip = data.ip || result.ip;
+        result.city = data.city || result.city;
+        result.region = data.region || result.region;
+        result.country = data.country_code || data.country_name || result.country;
+        result.isp = data.org || '';
+        result.ipLatitude = typeof data.latitude === 'number' ? data.latitude : result.ipLatitude;
+        result.ipLongitude = typeof data.longitude === 'number' ? data.longitude : result.ipLongitude;
+        if (result.city || result.country) {
+          result.locationSource = 'IP / Network';
         }
       }
     }
@@ -218,12 +242,16 @@ async function persistVisitPatch(patch) {
   if (!db) return;
 
   try {
-    await updateDoc(doc(db, COLLECTION_NAME, activeVisitId), {
-      ...patch,
-      serverUpdatedAt: serverTimestamp(),
-    });
-  } catch {
-    // Best-effort update
+    await setDoc(
+      doc(db, COLLECTION_NAME, activeVisitId),
+      {
+        ...activeVisitData,
+        serverUpdatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn('Firestore visit update failed:', err?.code || err?.message);
   }
 }
 
@@ -260,9 +288,9 @@ function requestExactGpsLocation() {
   }
 }
 
-async function recordInitialVisit() {
-  const path = getCurrentPath();
-  if (path === '/admin') return;
+async function recordInitialVisit({ force = false, customPath = null } = {}) {
+  const path = customPath || getCurrentPath();
+  if (!force && path === '/admin') return { skipped: true };
 
   startedAtMs = Date.now();
   activeVisitId = generateId('visit');
@@ -318,17 +346,25 @@ async function recordInitialVisit() {
   activeVisitData = basePayload;
   saveLocalVisit(basePayload);
 
+  let writeError = null;
   const db = getFirebaseDb();
   if (db) {
     try {
-      await setDoc(doc(db, COLLECTION_NAME, activeVisitId), {
-        ...basePayload,
-        serverCreatedAt: serverTimestamp(),
-        serverUpdatedAt: serverTimestamp(),
-      });
-    } catch {
-      // Fallback already saved locally
+      await setDoc(
+        doc(db, COLLECTION_NAME, activeVisitId),
+        {
+          ...basePayload,
+          serverCreatedAt: serverTimestamp(),
+          serverUpdatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      writeError = err;
+      console.warn('Firestore initial visit write failed:', err?.code || err?.message);
     }
+  } else {
+    writeError = new Error('Firebase Firestore is not configured.');
   }
 
   // Enrich asynchronously with IP geo and optional GPS coordinates
@@ -345,6 +381,11 @@ async function recordInitialVisit() {
   });
 
   requestExactGpsLocation();
+  return { visitId: activeVisitId, writeError };
+}
+
+export function triggerTestVisitRecord() {
+  return recordInitialVisit({ force: true, customPath: '/ (admin test)' });
 }
 
 export function initVisitorTracker() {
@@ -359,10 +400,14 @@ export function initVisitorTracker() {
     persistVisitPatch(getIdentityFields(profile));
   });
 
-  // Track SPA route navigation within the same visit
+  // Track SPA route navigation within the same visit (or start if initial route was /admin)
   window.addEventListener('digibouquet:route-change', (e) => {
     const nextPath = e.detail?.path || getCurrentPath();
-    if (!activeVisitData || nextPath === '/admin') return;
+    if (nextPath === '/admin') return;
+    if (!activeVisitData) {
+      recordInitialVisit({ customPath: nextPath });
+      return;
+    }
     const prevPaths = Array.isArray(activeVisitData.pathsVisited) ? activeVisitData.pathsVisited : [];
     const pathsVisited = prevPaths.includes(nextPath)
       ? prevPaths
