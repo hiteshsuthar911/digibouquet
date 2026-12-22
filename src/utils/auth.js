@@ -8,6 +8,7 @@ import {
 import {
   getFirebaseAuth,
   createGoogleProvider,
+  createAppleProvider,
   isFirebaseConfigured,
 } from './firebase.js';
 
@@ -38,6 +39,8 @@ function notifyAuthChange(profile) {
 function mapFirebaseUser(user) {
   if (!user) return null;
   const existing = getProfile();
+  const providerIds = (user.providerData || []).map((p) => p?.providerId);
+  const provider = providerIds.includes('apple.com') ? 'apple' : 'google';
   return {
     id: user.uid,
     uid: user.uid,
@@ -45,7 +48,7 @@ function mapFirebaseUser(user) {
     email: user.email || '',
     photoURL: user.photoURL || '',
     avatar: (existing && existing.uid === user.uid && existing.avatar) || '🌸',
-    provider: 'google',
+    provider,
     createdAt: user.metadata?.creationTime || new Date().toISOString(),
   };
 }
@@ -131,12 +134,9 @@ export async function initAuth() {
   });
 }
 
-/**
- * Sign in with Google via Firebase Auth (popup with redirect fallback).
- */
-export async function signInWithGoogle() {
+async function signInWithOAuthProvider(providerFactory, label) {
   if (!isFirebaseConfigured()) {
-    const error = new Error('Firebase is not configured yet. Add your Firebase project config to sign in with Google.');
+    const error = new Error(`Firebase is not configured yet. Add your Firebase project config to sign in with ${label}.`);
     error.code = 'auth/not-configured';
     throw error;
   }
@@ -148,7 +148,7 @@ export async function signInWithGoogle() {
     throw error;
   }
 
-  const provider = createGoogleProvider();
+  const provider = providerFactory();
   try {
     const result = await signInWithPopup(auth, provider);
     const profile = mapFirebaseUser(result.user);
@@ -162,6 +162,20 @@ export async function signInWithGoogle() {
     }
     throw err;
   }
+}
+
+/**
+ * Sign in with Google via Firebase Auth (popup with redirect fallback).
+ */
+export function signInWithGoogle() {
+  return signInWithOAuthProvider(createGoogleProvider, 'Google');
+}
+
+/**
+ * Sign in with Apple via Firebase Auth (popup with redirect fallback).
+ */
+export function signInWithApple() {
+  return signInWithOAuthProvider(createAppleProvider, 'Apple');
 }
 
 /**
@@ -184,8 +198,8 @@ export function getProfile() {
     const data = localStorage.getItem(PROFILE_KEY);
     if (!data) return null;
     const parsed = JSON.parse(data);
-    // Only consider valid Google/Firebase sessions as authenticated
-    if (parsed && parsed.uid && parsed.provider === 'google') {
+    // Only consider valid Google or Apple Firebase sessions as authenticated
+    if (parsed && parsed.uid && (parsed.provider === 'google' || parsed.provider === 'apple')) {
       return parsed;
     }
     return null;
@@ -226,19 +240,19 @@ export function formatAuthError(err) {
     case 'auth/not-configured':
       return 'Firebase configuration is missing. Add your Firebase keys in .env or configure them below.';
     case 'auth/popup-closed-by-user':
-      return 'Google sign-in popup was closed before finishing.';
+      return 'Sign-in popup was closed before finishing.';
     case 'auth/cancelled-popup-request':
       return 'Sign-in request was cancelled. Please try again.';
     case 'auth/unauthorized-domain':
       return `Domain "${window.location.hostname}" is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`;
     case 'auth/operation-not-allowed':
-      return 'Google Sign-In is disabled in your Firebase project. Enable it under Authentication → Sign-in method → Google.';
+      return 'This sign-in provider is disabled in your Firebase project. Enable Google or Apple under Authentication → Sign-in method.';
     case 'auth/invalid-api-key':
       return 'Your Firebase API key is invalid. Please double-check your Firebase configuration.';
     case 'auth/network-request-failed':
-      return 'Network error while connecting to Google. Check your connection and try again.';
+      return 'Network error while connecting to the sign-in provider. Check your connection and try again.';
     default:
-      return err?.message || 'Google sign-in failed. Please try again.';
+      return err?.message || 'Sign-in failed. Please try again.';
   }
 }
 

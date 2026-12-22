@@ -2195,7 +2195,14 @@ body[data-theme="light"] .garden-tab.active {
   line-height: 1.55;
 }
 
-.google-signin-btn {
+.signin-providers-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.google-signin-btn,
+.apple-signin-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2203,23 +2210,35 @@ body[data-theme="light"] .garden-tab.active {
   width: 100%;
   padding: 0.85rem 1.4rem;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #ffffff;
-  color: #1f1f1f;
   font-family: var(--font-body);
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transition-fast);
+}
+
+.google-signin-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #ffffff;
+  color: #1f1f1f;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 
-.google-signin-btn:hover:not(:disabled) {
+.apple-signin-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #000000;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.google-signin-btn:hover:not(:disabled),
+.apple-signin-btn:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
-.google-signin-btn:disabled {
+.google-signin-btn:disabled,
+.apple-signin-btn:disabled {
   opacity: 0.65;
   cursor: wait;
 }

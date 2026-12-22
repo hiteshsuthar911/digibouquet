@@ -2,6 +2,7 @@ import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  OAuthProvider,
   setPersistence,
   browserLocalPersistence,
 } from 'firebase/auth';
@@ -115,5 +116,12 @@ export function createGoogleProvider() {
   provider.setCustomParameters({
     prompt: 'select_account',
   });
+  return provider;
+}
+
+export function createAppleProvider() {
+  const provider = new OAuthProvider('apple.com');
+  provider.addScope('email');
+  provider.addScope('name');
   return provider;
 }

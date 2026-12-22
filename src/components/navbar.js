@@ -116,15 +116,13 @@ export function updateNavbarAuth() {
   } else {
     btn.classList.remove('signed-in');
     btn.innerHTML = `
-      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.97 2.31-2.06 3.02l3.33 2.58c1.94-1.79 3.06-4.43 3.06-7.55 0-.72-.06-1.41-.19-2.08H12z"/>
-        <path fill="#34A853" d="M12 22c2.78 0 5.11-.92 6.81-2.49l-3.33-2.58c-.92.62-2.1.99-3.48.99-2.67 0-4.94-1.8-5.75-4.23H2.8v2.66C4.49 19.72 7.97 22 12 22z"/>
-        <path fill="#FBBC05" d="M6.25 13.69c-.21-.62-.33-1.29-.33-1.99s.12-1.37.33-1.99V7.05H2.8A9.98 9.98 0 0 0 1.75 11.7c0 1.61.39 3.14 1.05 4.65l3.45-2.66z"/>
-        <path fill="#4285F4" d="M12 5.48c1.51 0 2.86.52 3.93 1.54l2.95-2.95C17.1 2.41 14.78 1.5 12 1.5 7.97 1.5 4.49 3.78 2.8 7.05l3.45 2.66c.81-2.43 3.08-4.23 5.75-4.23z"/>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
       </svg>
       <span>Sign in</span>
     `;
-    btn.setAttribute('aria-label', 'Sign in with Google');
-    btn.title = 'Sign in with Google';
+    btn.setAttribute('aria-label', 'Sign in with Google or Apple');
+    btn.title = 'Sign in with Google or Apple';
   }
 }

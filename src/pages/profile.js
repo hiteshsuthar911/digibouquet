@@ -4,6 +4,7 @@ import {
   logout,
   getAvatarEmojis,
   signInWithGoogle,
+  signInWithApple,
   updateProfileBadge,
   formatAuthError,
 } from '../utils/auth.js';
@@ -23,6 +24,12 @@ const GOOGLE_G_SVG = `
     <path fill="#34A853" d="M12 22c2.78 0 5.11-.92 6.81-2.49l-3.33-2.58c-.92.62-2.1.99-3.48.99-2.67 0-4.94-1.8-5.75-4.23H2.8v2.66C4.49 19.72 7.97 22 12 22z"/>
     <path fill="#FBBC05" d="M6.25 13.69c-.21-.62-.33-1.29-.33-1.99s.12-1.37.33-1.99V7.05H2.8A9.98 9.98 0 0 0 1.75 11.7c0 1.61.39 3.14 1.05 4.65l3.45-2.66z"/>
     <path fill="#4285F4" d="M12 5.48c1.51 0 2.86.52 3.93 1.54l2.95-2.95C17.1 2.41 14.78 1.5 12 1.5 7.97 1.5 4.49 3.78 2.8 7.05l3.45 2.66c.81-2.43 3.08-4.23 5.75-4.23z"/>
+  </svg>
+`;
+
+const APPLE_SVG = `
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/>
   </svg>
 `;
 
@@ -104,21 +111,27 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
           <div class="signin-avatar-preview">💐</div>
           <h1 class="signin-title">Sign In to Digibouquet</h1>
           <p class="signin-subtitle">
-            Continue with your Google account to create bouquets, save them to your garden, and like community creations.
+            Continue with Google or Apple to create bouquets, save them to your garden, and like community creations.
           </p>
 
           ${requiresLoginForCreate ? `
             <div class="auth-notice-box" role="status">
-              🌸 Please sign in with Google first to create and arrange a bouquet.
+              🌸 Please sign in with Google or Apple first to create and arrange a bouquet.
             </div>
           ` : ''}
 
           <div id="auth-error-box" class="auth-error-box" hidden></div>
 
-          <button type="button" class="google-signin-btn" id="btn-google-signin">
-            ${GOOGLE_G_SVG}
-            <span id="google-btn-label">Continue with Google</span>
-          </button>
+          <div class="signin-providers-stack">
+            <button type="button" class="google-signin-btn" id="btn-google-signin">
+              ${GOOGLE_G_SVG}
+              <span id="google-btn-label">Continue with Google</span>
+            </button>
+            <button type="button" class="apple-signin-btn" id="btn-apple-signin">
+              ${APPLE_SVG}
+              <span id="apple-btn-label">Continue with Apple</span>
+            </button>
+          </div>
 
           ${!hasEnvFirebaseConfig() ? `
             <div class="firebase-setup-wrap">
@@ -178,6 +191,8 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
   const errorBox = document.getElementById('auth-error-box');
   const googleBtn = document.getElementById('btn-google-signin');
   const googleLabel = document.getElementById('google-btn-label');
+  const appleBtn = document.getElementById('btn-apple-signin');
+  const appleLabel = document.getElementById('apple-btn-label');
 
   function showError(msg) {
     errorBox.textContent = msg;
@@ -189,30 +204,50 @@ function renderSignIn(app, redirectTarget = '/profile', reason = '') {
     errorBox.hidden = true;
   }
 
-  googleBtn.addEventListener('click', async () => {
-    clearError();
-    if (!isFirebaseConfigured()) {
-      const panel = document.getElementById('firebase-setup-panel');
-      if (panel) panel.hidden = false;
-      showError('Please configure your Firebase Web App credentials first.');
-      return;
-    }
-
-    googleBtn.disabled = true;
-    googleLabel.textContent = 'Connecting to Google...';
-
-    try {
-      const profile = await signInWithGoogle();
-      if (profile) {
-        updateNavbarAuth();
-        const safeTarget = sanitizeInternalPath(redirectTarget, '/profile');
-        navigate(safeTarget === '/login' ? '/profile' : safeTarget, { replace: true });
+  function bindProviderButton({ button, labelEl, signInFn, busyText, defaultText }) {
+    button.addEventListener('click', async () => {
+      clearError();
+      if (!isFirebaseConfigured()) {
+        const panel = document.getElementById('firebase-setup-panel');
+        if (panel) panel.hidden = false;
+        showError('Please configure your Firebase Web App credentials first.');
+        return;
       }
-    } catch (err) {
-      showError(formatAuthError(err));
-      googleBtn.disabled = false;
-      googleLabel.textContent = 'Continue with Google';
-    }
+
+      googleBtn.disabled = true;
+      appleBtn.disabled = true;
+      labelEl.textContent = busyText;
+
+      try {
+        const profile = await signInFn();
+        if (profile) {
+          updateNavbarAuth();
+          const safeTarget = sanitizeInternalPath(redirectTarget, '/profile');
+          navigate(safeTarget === '/login' ? '/profile' : safeTarget, { replace: true });
+        }
+      } catch (err) {
+        showError(formatAuthError(err));
+        googleBtn.disabled = false;
+        appleBtn.disabled = false;
+        labelEl.textContent = defaultText;
+      }
+    });
+  }
+
+  bindProviderButton({
+    button: googleBtn,
+    labelEl: googleLabel,
+    signInFn: signInWithGoogle,
+    busyText: 'Connecting to Google...',
+    defaultText: 'Continue with Google',
+  });
+
+  bindProviderButton({
+    button: appleBtn,
+    labelEl: appleLabel,
+    signInFn: signInWithApple,
+    busyText: 'Connecting to Apple...',
+    defaultText: 'Continue with Apple',
   });
 
   const toggleBtn = document.getElementById('btn-toggle-fb-setup');
@@ -295,8 +330,8 @@ function renderProfileView(app, profile) {
           <h1 class="profile-name">${escapeHtml(profile.name)}</h1>
           ${profile.email ? `<p class="profile-email">${escapeHtml(profile.email)}</p>` : ''}
           <div class="profile-provider-pill">
-            ${GOOGLE_G_SVG}
-            <span>Signed in with Google</span>
+            ${profile.provider === 'apple' ? APPLE_SVG : GOOGLE_G_SVG}
+            <span>Signed in with ${profile.provider === 'apple' ? 'Apple' : 'Google'}</span>
           </div>
           <p class="profile-member-since">Member since ${escapeHtml(memberSince)}</p>
 
@@ -424,7 +459,7 @@ export function updateHeaderProfileButton() {
   updateNavbarAuth();
 }
 
-// Login prompt modal with direct Google Sign-In
+// Login prompt modal with Google & Apple Sign-In
 export function showLoginPrompt(message, onSuccess) {
   const existing = document.getElementById('login-prompt');
   if (existing) existing.remove();
@@ -433,15 +468,21 @@ export function showLoginPrompt(message, onSuccess) {
   modal.id = 'login-prompt';
   modal.className = 'login-prompt-overlay';
   modal.innerHTML = `
-    <div class="login-prompt-card" role="dialog" aria-modal="true" aria-label="Sign in with Google">
+    <div class="login-prompt-card" role="dialog" aria-modal="true" aria-label="Sign in">
       <button class="login-prompt-close" id="prompt-close" type="button" aria-label="Close">×</button>
       <div class="login-prompt-icon">🌸</div>
-      <p class="login-prompt-text">${escapeHtml(message || 'Sign in with Google to save your bouquets and like others!')}</p>
+      <p class="login-prompt-text">${escapeHtml(message || 'Sign in with Google or Apple to save your bouquets and like others!')}</p>
       <div id="prompt-error" class="auth-error-box" hidden></div>
-      <button class="google-signin-btn" id="prompt-google-signin" type="button">
-        ${GOOGLE_G_SVG}
-        <span>Continue with Google</span>
-      </button>
+      <div class="signin-providers-stack">
+        <button class="google-signin-btn" id="prompt-google-signin" type="button">
+          ${GOOGLE_G_SVG}
+          <span>Continue with Google</span>
+        </button>
+        <button class="apple-signin-btn" id="prompt-apple-signin" type="button">
+          ${APPLE_SVG}
+          <span>Continue with Apple</span>
+        </button>
+      </div>
       <button class="btn-link" id="prompt-cancel" type="button" style="margin-top: 0.75rem;">Maybe Later</button>
     </div>
   `;
@@ -454,36 +495,45 @@ export function showLoginPrompt(message, onSuccess) {
     setTimeout(() => modal.remove(), 220);
   };
 
-  document.getElementById('prompt-google-signin').addEventListener('click', async () => {
-    if (!isFirebaseConfigured()) {
-      closePrompt();
-      const redirect = encodeURIComponent(window.location.pathname + window.location.search);
-      navigate(`/login?redirect=${redirect}`);
-      return;
-    }
+  const gBtn = document.getElementById('prompt-google-signin');
+  const aBtn = document.getElementById('prompt-apple-signin');
+  const errBox = document.getElementById('prompt-error');
 
-    const btn = document.getElementById('prompt-google-signin');
-    const errBox = document.getElementById('prompt-error');
-    btn.disabled = true;
-    btn.querySelector('span').textContent = 'Signing in...';
-    errBox.hidden = true;
-
-    try {
-      const profile = await signInWithGoogle();
-      if (profile) {
-        updateNavbarAuth();
+  function bindModalProvider(btn, signInFn, defaultLabel) {
+    btn.addEventListener('click', async () => {
+      if (!isFirebaseConfigured()) {
         closePrompt();
-        if (typeof onSuccess === 'function') {
-          onSuccess(profile);
-        }
+        const redirect = encodeURIComponent(window.location.pathname + window.location.search);
+        navigate(`/login?redirect=${redirect}`);
+        return;
       }
-    } catch (err) {
-      errBox.textContent = formatAuthError(err);
-      errBox.hidden = false;
-      btn.disabled = false;
-      btn.querySelector('span').textContent = 'Continue with Google';
-    }
-  });
+
+      gBtn.disabled = true;
+      aBtn.disabled = true;
+      btn.querySelector('span').textContent = 'Signing in...';
+      errBox.hidden = true;
+
+      try {
+        const profile = await signInFn();
+        if (profile) {
+          updateNavbarAuth();
+          closePrompt();
+          if (typeof onSuccess === 'function') {
+            onSuccess(profile);
+          }
+        }
+      } catch (err) {
+        errBox.textContent = formatAuthError(err);
+        errBox.hidden = false;
+        gBtn.disabled = false;
+        aBtn.disabled = false;
+        btn.querySelector('span').textContent = defaultLabel;
+      }
+    });
+  }
+
+  bindModalProvider(gBtn, signInWithGoogle, 'Continue with Google');
+  bindModalProvider(aBtn, signInWithApple, 'Continue with Apple');
 
   document.getElementById('prompt-close').addEventListener('click', closePrompt);
   document.getElementById('prompt-cancel').addEventListener('click', closePrompt);
