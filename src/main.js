@@ -5,12 +5,14 @@ import { renderBouquet, renderSharedView } from './pages/bouquet.js';
 import { renderGarden } from './pages/garden.js';
 import { renderProfile, renderLogin } from './pages/profile.js';
 import { renderAbout } from './pages/about.js';
+import { renderAdmin } from './pages/admin.js';
 import { renderNotFound } from './pages/notfound.js';
 import { initThemeToggle } from './theme.js';
 import { initMuteToggle } from './utils/audio.js';
 import { initNavbar, updateNavbarAuth } from './components/navbar.js';
 import { initAuth } from './utils/auth.js';
 import { initViiWhispers } from './utils/whispers.js';
+import { initVisitorTracker } from './utils/visitorTracker.js';
 import { inject } from '@vercel/analytics';
 
 const app = document.getElementById('app');
@@ -60,12 +62,13 @@ function updateSeo(seo) {
   canonical.setAttribute('href', pageUrl);
 }
 
-// Initialize theme, audio, navbar, whispers, analytics
+// Initialize theme, audio, navbar, whispers, visitor tracker, analytics
 initThemeToggle();
 initMuteToggle();
 initNavbar();
 initScrollToTop();
 initViiWhispers();
+initVisitorTracker();
 inject();
 
 const router = new Router({
@@ -150,6 +153,16 @@ const router = new Router({
       renderAbout(app);
     },
   },
+  '/admin': {
+    render: () => {
+      updateSeo({
+        title: 'Admin Portal | Digibouquet',
+        description: 'Digibouquet visitor analytics and admin portal.',
+        path: '/admin',
+      });
+      renderAdmin(app);
+    },
+  },
   '*': {
     render: () => {
       updateSeo({
@@ -168,7 +181,7 @@ router.start();
 initAuth().then(() => {
   updateNavbarAuth();
   const path = getCurrentPath();
-  if (path === '/profile' || path === '/login' || path === '/signin') {
+  if (path === '/profile' || path === '/login' || path === '/signin' || path === '/admin') {
     router.handleRoute();
   }
 });

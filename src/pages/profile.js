@@ -7,6 +7,7 @@ import {
   signInWithApple,
   updateProfileBadge,
   formatAuthError,
+  isAdminUser,
 } from '../utils/auth.js';
 import {
   isFirebaseConfigured,
@@ -359,6 +360,11 @@ function renderProfileView(app, profile) {
             <span>Signed in with ${profile.provider === 'apple' ? 'Apple' : 'Google'}</span>
           </div>
           <p class="profile-member-since">Member since ${escapeHtml(memberSince)}</p>
+          ${isAdminUser(profile) ? `
+            <div style="margin: 0.75rem 0 0.25rem;">
+              <a href="/admin" class="btn btn-secondary btn-small">🛡️ Open Admin Portal</a>
+            </div>
+          ` : ''}
 
           <div class="profile-stats">
             <div class="profile-stat">

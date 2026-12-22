@@ -6,6 +6,7 @@ import {
   setPersistence,
   browserLocalPersistence,
 } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
 
 const LOCAL_CONFIG_KEY = 'digibouquet-firebase-config';
 
@@ -61,6 +62,7 @@ export function isFirebaseConfigured() {
 }
 
 let cachedAuth = null;
+let cachedDb = null;
 
 export async function saveFirebaseConfig(config) {
   const cleaned = {
@@ -82,6 +84,7 @@ export async function saveFirebaseConfig(config) {
   const existingApps = getApps();
   await Promise.all(existingApps.map((app) => deleteApp(app)));
   cachedAuth = null;
+  cachedDb = null;
   return getFirebaseAuth();
 }
 
@@ -90,6 +93,15 @@ export async function clearStoredFirebaseConfig() {
   const existingApps = getApps();
   await Promise.all(existingApps.map((app) => deleteApp(app)));
   cachedAuth = null;
+  cachedDb = null;
+}
+
+export function getFirebaseApp() {
+  if (!isFirebaseConfigured()) {
+    return null;
+  }
+  const config = getFirebaseConfig();
+  return getApps().length > 0 ? getApps()[0] : initializeApp(config);
 }
 
 export function getFirebaseAuth() {
@@ -101,12 +113,27 @@ export function getFirebaseAuth() {
     return cachedAuth;
   }
 
-  const config = getFirebaseConfig();
-  const app = getApps().length > 0 ? getApps()[0] : initializeApp(config);
+  const app = getFirebaseApp();
+  if (!app) return null;
   const auth = getAuth(app);
   setPersistence(auth, browserLocalPersistence).catch(() => {});
   cachedAuth = auth;
   return auth;
+}
+
+export function getFirebaseDb() {
+  if (!isFirebaseConfigured()) {
+    return null;
+  }
+
+  if (cachedDb) {
+    return cachedDb;
+  }
+
+  const app = getFirebaseApp();
+  if (!app) return null;
+  cachedDb = getFirestore(app);
+  return cachedDb;
 }
 
 export function createGoogleProvider() {

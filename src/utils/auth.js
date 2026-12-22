@@ -39,11 +39,14 @@ function notifyAuthChange(profile) {
 function mapFirebaseUser(user) {
   if (!user) return null;
   const existing = getProfile();
-  const providerIds = (user.providerData || []).map((p) => p?.providerId);
-  const provider = providerIds.includes('apple.com') ? 'apple' : 'google';
+  const providerData = Array.isArray(user.providerData) ? user.providerData : [];
+  const googleEntry = providerData.find((p) => p?.providerId === 'google.com');
+  const appleEntry = providerData.find((p) => p?.providerId === 'apple.com');
+  const provider = appleEntry && !googleEntry ? 'apple' : 'google';
   return {
     id: user.uid,
     uid: user.uid,
+    googleId: googleEntry?.uid || '',
     name: user.displayName || user.email?.split('@')[0] || 'Flower Lover',
     email: user.email || '',
     photoURL: user.photoURL || '',
@@ -269,4 +272,31 @@ export function formatAuthError(err) {
 
 export function getAvatarEmojis() {
   return AVATAR_EMOJIS;
+}
+
+export function getAdminEmails() {
+  return String(import.meta.env.VITE_ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function getAdminUids() {
+  return String(import.meta.env.VITE_ADMIN_UIDS || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
+export function hasAdminAllowlistConfigured() {
+  return getAdminEmails().length > 0 || getAdminUids().length > 0;
+}
+
+export function isAdminUser(profile = getProfile()) {
+  if (!profile) return false;
+  const allowedEmails = getAdminEmails();
+  const allowedUids = getAdminUids();
+  const emailMatch = profile.email && allowedEmails.includes(String(profile.email).trim().toLowerCase());
+  const uidMatch = profile.uid && allowedUids.includes(String(profile.uid).trim());
+  return Boolean(emailMatch || uidMatch);
 }
