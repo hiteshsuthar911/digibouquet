@@ -4495,3 +4495,18 @@ body[data-theme="light"] .admin-device-cell code {
     grid-template-columns: 1fr;
   }
 }
+
+.admin-logout-btn {
+  border-color: rgba(232, 160, 180, 0.35);
+  color: var(--accent-blush);
+}
+
+.admin-logout-btn:hover {
+  background: rgba(232, 160, 180, 0.14);
+  border-color: var(--accent-rose);
+  color: var(--accent-rose);
+}
+
+body[data-theme="light"] .admin-logout-btn {
+  color: var(--accent-rose);
+}

@@ -539,6 +539,7 @@ function renderDashboardBody(profile) {
         <button type="button" class="btn btn-secondary btn-small" id="admin-refresh-btn">↻ Refresh</button>
         <button type="button" class="btn btn-secondary btn-small" id="admin-export-btn">⬇ Export CSV</button>
         <button type="button" class="btn btn-secondary btn-small" id="admin-rules-toggle">⚙ Firestore Rules</button>
+        <button type="button" class="btn btn-secondary btn-small admin-logout-btn" id="admin-logout-btn">Logout</button>
       </div>
     </div>
 
@@ -672,6 +673,18 @@ function renderDashboardBody(profile) {
 
   document.getElementById('admin-copy-rules-btn')?.addEventListener('click', (e) => {
     copyText(buildFirestoreRulesSnippet(profile.email), e.currentTarget, 'Copy Rules');
+  });
+
+  document.getElementById('admin-logout-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Logging out…';
+    cleanupSubscription();
+    cachedVisits = [];
+    selectedVisitId = '';
+    firestoreError = null;
+    await logout();
+    navigate('/login?redirect=%2Fadmin', { replace: true });
   });
 
   const searchInput = document.getElementById('admin-search-input');

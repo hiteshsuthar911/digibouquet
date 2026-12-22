@@ -274,11 +274,14 @@ export function getAvatarEmojis() {
   return AVATAR_EMOJIS;
 }
 
+const OWNER_ADMIN_EMAIL = 'hiteshjagdishsuthar@gmail.com';
+
 export function getAdminEmails() {
-  return String(import.meta.env.VITE_ADMIN_EMAILS || '')
+  const configured = String(import.meta.env.VITE_ADMIN_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+  return configured.length > 0 ? configured : [OWNER_ADMIN_EMAIL];
 }
 
 export function getAdminUids() {
