@@ -1,9 +1,0 @@
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /site_visits/{visitId} {
-      allow create, update: if request.resource.data.keys().hasAll(['visitId', 'visitedAt']);
-      allow read, delete: if request.auth != null && request.auth.token.email.lower() == "hiteshjagdishsuthar@gmail.com";
-    }
-  }
-}
